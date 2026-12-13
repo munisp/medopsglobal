@@ -73,7 +73,28 @@ def update(r, p, t):
             return
         x.update(state="sending", due=int(t.timestamp()) + 90)
         return
-    require(x["state"] in ("sending", "pending"))
+    if p["action"] == "resolve":
+        require(
+            x["state"] == "review"
+            and p["reviewer"] != x["authorized"]
+            and p.get("check") == "Verified",
+            "A separate reviewer must verify the partner evidence",
+        )
+        require(
+            p.get("result")
+            in ("accepted", "rejected", "active", "inactive", "unknown", "not_received")
+        )
+        ticket = text(p, "ticket")
+        receipt = text(p, "receipt")
+        require(re.fullmatch(r"[A-Za-z0-9_.:/-]{1,120}", receipt))
+        x.update(reviewer=p["reviewer"], ticket=ticket, reviewed=t.isoformat())
+        if p["result"] == "not_received":
+            x.update(state="not_received", receipt=receipt)
+            if x["kind"] == "appeal":
+                r.update(state="Review")
+            return
+    else:
+        require(x["state"] in ("sending", "pending"))
     x["attempts"] += 1
     state = p["result"]
     if state == "pending":

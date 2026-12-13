@@ -11,6 +11,7 @@ admin = [
     "dispatch",
     "inquiry",
     "recheck",
+    "resolve",
     "cancel",
 ]
 
@@ -228,7 +229,7 @@ def view(s, t, connected=False):
         if connected and r["state"] == "Approved":
             actions.append("dispatch")
         if payer.pending(r):
-            actions = {"queued": ["cancel"], "review": ["recheck"]}.get(
+            actions = {"queued": ["cancel"], "review": ["recheck", "resolve"]}.get(
                 r["requests"][-1]["state"], []
             )
         draft = f"To {r['payer']} | Request for reconsideration\nClaim {r['name']} • {r['reason']}\nPlease review the outstanding {money(left)} against the following evidence.\n{r.get('proof','[Evidence required]')}\nPlease provide a revised determination or an itemized explanation.\nInternal review required before transmission."

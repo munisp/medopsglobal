@@ -149,6 +149,7 @@ def merchant():
         raise ValueError()
     target = os.environ["PUBLIC_URL"].rstrip("/") + "/events/stripe"
     events = {
+        *billing.adjustments.EVENTS,
         "invoice.paid",
         "invoice.payment_failed",
         "customer.subscription.deleted",
@@ -181,6 +182,10 @@ def paid_invoice():
     tenant = os.environ["AUTOMATION_TENANT"]
     with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=5) as c:
         c.read_only = True
+        if c.execute(
+            "SELECT 1 FROM adjustments WHERE posted IS NULL LIMIT 1"
+        ).fetchone():
+            raise ValueError()
         invoice, amount, customer, subscription = c.execute(
             """SELECT r.invoice,r.cents,c.customer,c.subscription FROM receipts r JOIN contracts c ON c.ref=r.ref
             WHERE c.tenant=%s AND r.kind='invoice.paid' AND c.status='paid' ORDER BY r.created DESC LIMIT 1""",

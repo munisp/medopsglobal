@@ -3,6 +3,7 @@
 import os, time, hashlib, json, hmac, requests, datetime as dt
 from flask import abort
 import domain as d
+import adjustments
 
 
 def init(q):
@@ -86,5 +87,6 @@ def install(app, identity, db):
                     dict(event=e, kind=k, invoice=i, cents=a, at=t, plan=p)
                     for e, k, i, a, t, p in data
                 ],
+                adjustments=adjustments.report(q, tenant),
                 exceptions=exceptions,
             )

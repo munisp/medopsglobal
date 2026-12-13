@@ -9,3 +9,4 @@ cfg.forms.reverse=['Reverse recovery','ref|Exact receipt from claim history','re
 for(const [op,label] of [['dispatch','Queue approved appeal'],['inquiry','Request eligibility check']]) cfg.forms[op]=[label,'reference|Approved partner record reference','check|Release this claim to the configured partner|Authorized/']
 cfg.forms.cancel=['Cancel unsent request']
 cfg.forms.recheck=['Resume receipt lookup without resending']
+cfg.forms.resolve=['Reconcile stalled request','request|Exact partner request ID','result|Verified outcome|accepted/rejected/active/inactive/unknown/not_received','receipt|Partner receipt or confirmation reference','ticket|Independent review ticket','check|Verified outcome with partner|Verified/']

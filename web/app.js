@@ -89,8 +89,9 @@ $('plans').onclick=async()=>{
    if(info.enabled&&(!contract||['pending','expired'].includes(contract.status)))html+='<button data-plan="'+esc(plan)+'">Open Stripe Checkout</button>'
   }
   if(contract?.portal)html+='<button data-plan="">Manage subscription</button>'
-  if(!state.portal)html+='<p><button id="finance">Download receipt and exception report</button></p>'
+  if(!state.portal)html+='<p><button id="adjustments">Review refunds and disputes</button><button id="finance">Download receipt and exception report</button></p>'
   showPanel(html)
+  if($('adjustments'))$('adjustments').onclick=reviewAdjustments
   if($('finance'))$('finance').onclick=async()=>{try{download('receipts.json',JSON.stringify(await call('/finance'),null,2))}catch(e){showPanel(esc(e.message))}}
   document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=async()=>{
    try{b.disabled=true;const {url}=await call('/billing',{subject,plan:b.dataset.plan,portal:!b.dataset.plan});location.assign(url)}
@@ -136,4 +137,30 @@ async function loadStatus(){
   out.append(wrapper)
  }
  }catch{out.replaceChildren(node("p","Status unavailable. Check your access and service health."))}
+}
+async function reviewAdjustments(){
+ try{
+  const {adjustments}=await call('/finance')
+  showPanel('<h2>Refunds and disputes</h2><p>Verify the Stripe transaction and principal against your settlement report. Approval records a journal entry only. A different administrator must approve.</p>')
+  if(!adjustments.length)$('panel').append(node('p','No matched adjustments.'))
+  for(const a of adjustments){
+   const row=node('section')
+   row.append(node('h3',a.kind+' · USD '+(a.cents/100).toFixed(2)),node('p',a.invoice+' · '+a.reference))
+   if(a.ticket)row.append(node('p',a.ticket+' · proposed by '+a.proposer))
+   if(a.reviewer)row.append(node('p','Posted by '+a.reviewer))
+   else{
+    const ticket=node('input'),button=node('button',a.proposer?'Approve journal':'Propose journal')
+    if(!a.proposer){ticket.placeholder='Settlement review ticket';row.append(ticket)}
+    button.onclick=async()=>{
+     if(!a.proposer&&!ticket.value.trim()){ticket.focus();return}
+     if(a.proposer&&!confirm('I independently verified this settlement and approve posting the principal.'))return
+     button.disabled=true
+     try{await call('/finance/adjustments',{id:a.id,op:a.proposer?'approve':'propose',ticket:ticket.value,confirmed:true});await reviewAdjustments()}
+     catch{button.disabled=false;row.append(node('p','Check the invoice balance, your permissions and the independent reviewer requirement.'))}
+    }
+    row.append(button)
+   }
+   $('panel').append(row)
+  }
+ }catch(e){showPanel(esc(e.message))}
 }

@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
-import ops, integrations, stream, payer
+import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
 
 app = Flask(__name__, static_folder=None)
@@ -50,6 +50,9 @@ with db() as q:
     q(
         "CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, tenant TEXT, rev INTEGER, body TEXT, sent INTEGER DEFAULT 0)"
     )
+    q(
+        "CREATE TABLE IF NOT EXISTS command_keys(tenant TEXT,token TEXT,fingerprint TEXT,rev BIGINT,PRIMARY KEY(tenant,token))"
+    )
     integrations.init(q)
     stream.init(q)
 
@@ -89,8 +92,8 @@ def identity():
 
 
 access.install(app, db, issuer)
-ops.install(app, identity, db)
-billing.install(app, db, identity, dsn)
+ops.install(app, lambda: identity(), db)
+billing.install(app, db, lambda: identity(), dsn)
 agents.install(app, db, identity)
 if os.getenv("MODE") == "deployed" and (
     not os.getenv("STRIPE_KEY")
@@ -141,8 +144,26 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
         ).fetchone()
         s = json.loads(raw)
         if action:
-            if key and key in s.get("keys", []):
-                return s, n
+            if key:
+                token = hashlib.sha256(key.encode()).hexdigest()
+                body = {k: v for k, v in (p or {}).items() if k != "_external"}
+                fingerprint = hashlib.sha256(
+                    json.dumps(
+                        [actor, action, body], sort_keys=True, separators=(",", ":")
+                    ).encode()
+                ).hexdigest()
+                original = q(
+                    "SELECT fingerprint FROM command_keys WHERE tenant=? AND token=?",
+                    (tenant, token),
+                ).fetchone()
+                if original:
+                    if original[0] != fingerprint:
+                        raise ValueError(
+                            "Idempotency key already used for another request"
+                        )
+                    return s, n
+                if key in s.get("keys", []):
+                    return s, n
             if rev is not None and rev != n:
                 raise ValueError("Another update arrived. Refresh and retry.")
             if action == "tick":
@@ -204,6 +225,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         "inquiry",
                         "cancel",
                         "recheck",
+                        "resolve",
                         "payer_start",
                         "payer_result",
                     ):
@@ -215,6 +237,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                                 raise ValueError("Connect an approved partner first")
                             payer.queue(row, action, p, today(), actor)
                         else:
+                            if action == "resolve":
+                                p = dict(p, action="resolve", reviewer=actor)
                             if action in ("cancel", "recheck"):
                                 p = dict(
                                     p,
@@ -269,7 +293,11 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
             )
             ops.notify(q, event)
             s["history"] = ([event] + s.get("history", []))[:100]
-            s["keys"] = ([key] + s.get("keys", []))[:500]
+            if key:
+                q(
+                    "INSERT INTO command_keys VALUES(?,?,?,?)",
+                    (tenant, token, fingerprint, n),
+                )
             q(
                 "UPDATE spaces SET rev=?,body=? WHERE tenant=?",
                 (n, json.dumps(s), tenant),

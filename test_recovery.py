@@ -159,3 +159,38 @@ class Recovery(unittest.TestCase):
             main, "today", return_value=main.today() + dt.timedelta(days=5)
         ), self.assertRaises(ValueError):
             self.act("file", confirmation="x")
+
+    def test_stalled(self):
+        self.act("prepare", "author", proof="evidence")
+        self.act("approve")
+        r = self.act("dispatch", check="Authorized", reference="case")
+        key = r["requests"][-1]["id"]
+        self.act("payer_start", action="start", request=key)
+        for _ in range(12):
+            self.act("payer_result", action="result", request=key, result="pending")
+        data = dict(
+            request=key,
+            result="accepted",
+            ticket="T1",
+            check="Verified",
+            receipt="receipt1",
+        )
+        with self.assertRaises(ValueError):
+            self.act("resolve", **data)
+        with self.assertRaises(ValueError):
+            self.act("resolve", "manager", **dict(data, request="wrong"))
+        self.assertEqual(self.act("resolve", "manager", **data)["state"], "Filed")
+        with self.assertRaises(ValueError):
+            self.act("resolve", "manager", **data)
+
+    def test_command_replay(self):
+        p = dict(id=self.id, amount="50", ref="receipt")
+        main.change(self.t, "owner", "payment", p, 0, "stable")
+        self.assertEqual(main.change(self.t, "owner", "payment", p, 0, "stable")[1], 1)
+        with self.assertRaises(ValueError):
+            main.change(
+                self.t, "owner", "payment", dict(p, ref="different"), 1, "stable"
+            )
+        with self.assertRaises(ValueError):
+            main.change(self.t, "other", "payment", p, 1, "stable")
+        self.assertEqual(self.act()["paid"], 5000)

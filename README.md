@@ -1,6 +1,6 @@
 # MedOps Global
 
-**Version 0.3.0 • staging candidate**
+**Version 0.4.0 • staging candidate**
 
 See [the current release guide](docs/RELEASE.md) for Dapr, Kafka, the separate ledger worker, reviewed remittance allocation, payer integration and all acceptance requirements. Synthetic staging only. The 0.2 guide is historical.
 
@@ -35,7 +35,7 @@ For all three languages install Go 1.24+, Rust 1.85+ and Make. In the activated 
 
 ## HTTP contract
 
-GET /api returns rows, actions, metrics, recent history and the current revision. POST /api requires JSON with action, fields (string values including the selected record id) and rev. Set a fresh Idempotency-Key per operation and reuse it only for retries. The last 500 keys are remembered per workspace. On conflict, reload and reconcile. The forms in web/config.js enumerate accepted field names. The database retains the event index separately from the last 100 displayed events. Logged actions are not a complete audit of field changes.
+GET /api returns rows, actions, metrics, recent history and the current revision. POST /api requires JSON with action, fields (string values including the selected record id) and rev. Set a fresh Idempotency-Key per operation and reuse it only for retries. The server stores a digest of each new key and request per workspace. Reusing a key with a different actor, action or input is rejected. Existing keys retained from 0.3 remain valid. On conflict, reload and reconcile. The forms in web/config.js enumerate accepted field names. The database retains the event index separately from the last 100 displayed events. Logged actions are not a complete audit of field changes.
 
 
 ## Browser verification

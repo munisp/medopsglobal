@@ -4,6 +4,7 @@ import os, json, time, uuid, datetime as dt
 import requests, stripe
 from flask import request, abort
 import domain as d
+import adjustments
 
 CARE = d.slug == "carebridge-africa"
 PLANS = {
@@ -14,6 +15,7 @@ PLANS = {
 
 
 def init(q):
+    adjustments.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS contracts (ref TEXT PRIMARY KEY, tenant TEXT NOT NULL, subject TEXT NOT NULL, plan TEXT NOT NULL, customer TEXT, subscription TEXT UNIQUE, status TEXT NOT NULL, until_at BIGINT DEFAULT 0, updated BIGINT DEFAULT 0, url TEXT, UNIQUE(tenant,subject))"
     )
@@ -99,6 +101,8 @@ def consume(q, e, lock):
     kind = e["type"]
     o = e["data"]["object"]
     created = e["created"]
+    if kind in adjustments.EVENTS:
+        return adjustments.record(q, e)
     if kind not in (
         "invoice.paid",
         "invoice.payment_failed",
@@ -139,6 +143,8 @@ def consume(q, e, lock):
     amount = 0
     if kind == "invoice.paid":
         inv = o["id"]
+        if o.get("payment_intent"):
+            adjustments.link(q, o["payment_intent"], inv)
         if q("SELECT 1 FROM receipts WHERE invoice=?", (inv,)).fetchone():
             return "duplicate"
         amount = o["amount_paid"]
@@ -225,6 +231,8 @@ def reconcile(q, s, tenant, today):
 
 
 def install(app, db, identity, dsn):
+    adjustments.install(app, db, identity, dsn)
+
     @app.route("/billing", methods=["GET", "POST"])
     def billing():
         tenant, actor, roles = identity()

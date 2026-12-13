@@ -131,6 +131,73 @@ class Services(unittest.TestCase):
                 [(billing.PLANS[self.plan],)],
             )
 
+    def test_refunds(self):
+        paid = self.event()
+        self.assertEqual(self.deliver(paid).status_code, 200)
+        intent = "pi_" + self.ref
+
+        def event(kind, obj):
+            return self.deliver(dict(self.event(kind), data={"object": obj}))
+
+        refund = dict(
+            id="re_" + self.ref,
+            payment_intent=intent,
+            currency="usd",
+            amount=250,
+            status="succeeded",
+        )
+        self.assertEqual(event("refund.created", refund).json["result"], "review")
+        self.assertEqual(event("refund.updated", refund).json["result"], "duplicate")
+        link = dict(
+            status="paid",
+            currency="usd",
+            payment={"type": "payment_intent", "payment_intent": intent},
+            invoice=paid["data"]["object"]["id"],
+        )
+        self.assertEqual(event("invoice_payment.paid", link).json["result"], "linked")
+
+        def review(who, key, op, tenant=None):
+            with patch.object(
+                main, "identity", return_value=(tenant or self.tenant, who, ["admin"])
+            ):
+                return self.client.post(
+                    "/finance/adjustments",
+                    json=dict(id=key, op=op, ticket="ticket", confirmed=True),
+                ).status_code
+
+        def item(kind):
+            with patch.object(
+                main, "identity", return_value=(self.tenant, "a", ["admin"])
+            ):
+                return next(
+                    a["id"]
+                    for a in self.client.get("/finance").json["adjustments"]
+                    if a["kind"] == kind
+                )
+
+        key = item("refund")
+        self.assertEqual(review("a", key, "propose", "other"), 409)
+        self.assertEqual(review("a", key, "propose"), 200)
+        self.assertEqual(review("a", key, "approve"), 409)
+        self.assertEqual(review("b", key, "approve"), 200)
+        self.assertEqual(review("b", key, "approve"), 409)
+        dispute = dict(refund, id="dp_" + self.ref)
+        for typ, kind in [
+            ("funds_withdrawn", "dispute"),
+            ("funds_reinstated", "restored"),
+        ]:
+            self.assertEqual(event("charge.dispute." + typ, dispute).status_code, 200)
+            k = item(kind)
+            self.assertEqual(review("a", k, "propose"), 200)
+            self.assertEqual(review("b", k, "approve"), 200)
+        with main.db() as q:
+            self.assertEqual(
+                q(
+                    "SELECT count(*) FROM journals WHERE tenant=?", (self.tenant,)
+                ).fetchone()[0],
+                4,
+            )
+
     def test_checkout(self):
         with patch.dict(
             os.environ, {"PUBLIC_URL": "https://test.invalid", "STRIPE_KEY": "fixture"}

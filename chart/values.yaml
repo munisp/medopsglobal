@@ -1,4 +1,4 @@
-image: "registry.example.invalid/medops-global:v0.3.0"
+image: "registry.example.invalid/medops-global:v0.4.0"
 runtimeSecret: medops-global-runtime
 hostname: medops-global.example.invalid
 tlsSecret: medops-global-tls

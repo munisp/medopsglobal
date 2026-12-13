@@ -7,6 +7,7 @@ CODES = {
     "Subscriptions": 2,
     "RecoveryClearing": 3,
     "ClaimReceivables": 4,
+    "DisputeClearing": 5,
 }
 
 

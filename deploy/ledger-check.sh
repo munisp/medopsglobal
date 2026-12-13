@@ -31,4 +31,22 @@ rows=[["fixture","invoice-1","Processor","Subscriptions",1400],["fixture","claim
 ids=tb_batch(rows)
 assert ids==tb_batch(rows)==tb_batch(rows,"verify")
 print("TigerBeetle replicated, replayed and verified")
+# Route a practice recovery through the actual app outbox, then emulate lost acknowledgment.
+import tempfile,os,uuid
+assert not any(os.getenv(k) for k in ("DATABASE_URL","OIDC_ISSUER","PAYER_ENABLED","STRIPE_KEY","OPS_WEBHOOK","KAFKA","REDIS_URL","FLUVIO","DAPR_PORT","OPENSEARCH"))
+with tempfile.TemporaryDirectory() as tmp:
+    os.environ.update(DB=tmp+"/fixture.db",MODE="demo")
+    import main,integrations
+    t=uuid.uuid4().hex
+    s,_=main.change(t,"fixture")
+    rid=s["items"][0]["id"]
+    main.change(t,"actor","payment",dict(id=rid,ref="synthetic",amount="10.00"))
+    assert integrations.publish()==1
+    with main.db() as q:
+        assert q("UPDATE fanout SET state='queued' WHERE tenant=? AND dest='tigerbeetle'",(t,)).rowcount==1
+    assert integrations.publish()==1
+    main.change(t,"reviewer","reverse",dict(id=rid,ref="synthetic",reason="test"))
+    assert integrations.publish()==1 and integrations.publish()==0
+    assert integrations.reconcile(main.db,t)==2
+    print("PASS MedOps journal to replica, lost acknowledgment replay, reversal and readback")
 PY
