@@ -1,5 +1,7 @@
 # MedOps Global
 
+[CMS encounter files, MY 2026 reporting and receipt reconciliation](docs/REGULATORY.md)
+
 [Risk and Quality end-to-end walkthrough](docs/RISK-QUALITY.md)
 
 [Production handoff and evidence checklist](docs/LAUNCH.md)

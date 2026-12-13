@@ -2,7 +2,7 @@ import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
+import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
@@ -193,7 +193,17 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in pathways.ACTIONS:
+                if action in regulatory.ACTIONS:
+                    try:
+                        regulatory.apply(
+                            s, action, p, actor, bool(issuer), today(), tenant
+                        )
+                    except OSError:
+                        raise ValueError(
+                            "Check filing storage and journal before retry"
+                        ) from None
+                    p = dict(id=action)
+                elif action in pathways.ACTIONS:
                     pathways.apply(s, action, p, actor, bool(issuer), today(), tenant)
                     p = dict(id=action)
                 elif action in iq_operations.ACTIONS:
@@ -504,7 +514,8 @@ def api():
                 abort(403)
             if (
                 data["action"]
-                in pathways.ACTIONS
+                in regulatory.ACTIONS
+                | pathways.ACTIONS
                 | iq_operations.ACTIONS
                 | iq_bridge.ACTIONS
                 | chart_intelligence.ACTIONS
@@ -559,6 +570,19 @@ def api():
             ):
                 abort(403)
             op = data["action"]
+            if op in regulatory.ACTIONS:
+                required = (
+                    "filing_reviewer"
+                    if op in ("reg_approve", "reg_publish")
+                    else "filing_operator"
+                )
+                if (
+                    not issuer
+                    or required not in roles
+                    or "Risk" not in enabled
+                    or data["fields"].get("product") not in enabled
+                ):
+                    abort(403)
             if (
                 op in chart_intelligence.ACTIONS | {"iq_model"}
                 and "Integrity" not in enabled
@@ -567,7 +591,8 @@ def api():
             if (
                 op
                 in (
-                    pathways.ACTIONS
+                    regulatory.ACTIONS
+                    | pathways.ACTIONS
                     | population.ACTIONS
                     | iq_bridge.ACTIONS
                     | {"iq_reference"}
@@ -649,6 +674,14 @@ def api():
                 suite_data["pathways"] = pathways.dashboard(
                     s, tenant, today(), bool(issuer)
                 )
+                if issuer and set(roles) & {"filing_reviewer", "filing_operator"}:
+                    byid = {x["id"]: x for x in s.get("populations", [])}
+                    for panel in suite_data["pathways"]:
+                        panel["filings"] = regulatory.visible(
+                            byid[panel["id"]], panel["product"]
+                        )
+                        panel["operator"] = "filing_operator" in roles
+                        panel["reviewer"] = "filing_reviewer" in roles
                 if request.method == "POST" and data["action"] == "rq_export":
                     suite_data["export"] = pathways.download(
                         s, data["fields"], actor, today(), tenant, bool(issuer)

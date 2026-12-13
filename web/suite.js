@@ -66,6 +66,11 @@ Object.assign(cfg.forms,{
  iq_model:['Load shadow model','ticket|Validation record',packet],
  iq_reference:['Load peer rates','ticket|Benchmark approval',packet],
  iq_release:['Check product evidence','packet|Signed deployment evidence (JSON)|long'],
+ reg_stage:['Stage signed filing','ticket|Filing review reference',packet],
+ reg_approve:['Approve filing','ticket|Independent approval reference'],
+ reg_cancel:['Cancel filing','ticket|Reason reference'],
+ reg_publish:['Release to pickup','check|Confirm the exact payload SHA-256','ticket|Release authorization'],
+ reg_response:['Record signed response','ticket|Reconciliation reference',packet],
  rq_import:['Import events and scores','ticket|Input reference',packet],
  rq_assign:['Assign review','owner|Assigned user ID or @me','due|Due date|date','ticket|Work reference'],
  rq_propose:['Submit findings','result|Finding|No change/Unable to verify/Evidence confirmed/Variance explained/New observation','reference|Accepted link ID, observation JSON or review reference','ticket|Source record reference'],
@@ -140,6 +145,18 @@ const view=window.productsView=()=>{
      const tools=r?(!d.issue?btn('rq_export',d.id)+(r.exports.length&&!r.receipt?btn('rq_receipt',d.id):''):'')+btn('rq_reopen',d.id):d.issue?'':btn('rq_sign',d.id)
      html+=row(d.name+' · '+d.period,d.segment+' · '+(d.compiled?'Calculated measures':'Plan-supplied measures'),tools,d.issue||(r?(r.receipt?'Receipt recorded':'Approved for internal download'):'Ready for approval'))
      if(r)html+=more('Approval and handoff history',r)
+     if(d.filings){
+       if(d.operator&&r&&!d.issue&&r.exports.length)html+=btn('reg_stage',d.id)
+       for(const f of d.filings){
+         const key=d.id+'|'+f.id
+         let actions=''
+         if(d.reviewer&&!d.issue&&f.state==='Staged')actions+=btn('reg_approve',key)
+         if(d.reviewer&&!d.issue&&f.state==='Approved')actions+=btn('reg_publish',key)
+         if(d.operator&&['Staged','Approved'].includes(f.state))actions+=btn('reg_cancel',key)
+         if(d.operator&&!['Staged','Cancelled','Accepted','Rejected','Partial'].includes(f.state))actions+=btn('reg_response',key)
+         html+=row(f.manifest.route+' · '+f.manifest.format,f.manifest.filename+' · '+f.manifest.count+' items',actions,f.state==='Handoff'?'File released · awaiting response':f.state)+more('Filing details and responses',f)
+       }
+     }
      if(risk){
        html+=metrics({'Differences':v.calculation?v.variance_count:'No run','Net RAF difference':v.net_delta==null?'—':(v.net_delta/10000).toFixed(4)})
        if(v.calculation)html+=more('Member scores · units of 0.0001 RAF',v.score_rows)
@@ -299,6 +316,12 @@ $('workspace').onclick=async e=>{
     if(op==='iq_chart')sample.claim=state.suite.claims.find(x=>x.id===key).name
  }
  show(op)
+ if(op.startsWith('reg_')){
+    const [plan,filing]=key.split('|');key=plan
+    for(const [name,value] of Object.entries({product:tab,filing:filing||''})){
+       const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;$('inputs').append(input)
+    }
+ }
  if(op.startsWith('rq_')&&op!=='rq_import'){
    let [plan,task]=key.split('|')
    key=plan
@@ -365,7 +388,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','audit_batch','slo_import','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['profile_add','episode_add','visit_add','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

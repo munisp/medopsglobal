@@ -65,7 +65,7 @@ rendered = subprocess.check_output(
     edition
     + [
         "--set",
-        "ediCatalogClaim=edi-codes,iqAuthority=iq-public,medicationClaim=medications,medicationTenant=demo,medicationDigest=fixture",
+        "ediCatalogClaim=edi-codes,iqAuthority=iq-public,filingClaim=protected-filings,filingConfig=filing-public,medicationClaim=medications,medicationTenant=demo,medicationDigest=fixture",
     ]
 )
 seen = set()
@@ -77,6 +77,8 @@ for obj in yaml.safe_load_all(rendered):
     seen.add(role)
     container0 = obj["spec"]["template"]["spec"]["containers"][0]
     names = {x["name"] for x in container0["env"]}
+    assert ("MEDOPS_FILING_ROOT" in names) == (role == "api")
+    assert ("MEDOPS_RECEIPT_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_MEDICATION_FILE" in names) == (role == "api")
     assert ("MEDOPS_IQ_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
@@ -123,7 +125,12 @@ for pilot in ("stedi", "partner", "plan"):
         assert env["BILLING_MODE"] == "test" and env["EDI_PROVIDER"] == pilot
         assert ("Risk" in env["MEDOPS_PRODUCTS_ENTERPRISE"]) == (pilot == "plan")
     assert roles == {"api", "worker", "consumer", "outbox"}
-    for setting in ("production=true", "ediSecret=live", "scheduler=cron"):
+    for setting in (
+        "production=true",
+        "ediSecret=live",
+        "scheduler=cron",
+        "filingClaim=live",
+    ):
         assert (
             subprocess.run(profile + ["--set", setting], capture_output=True).returncode
             != 0

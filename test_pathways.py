@@ -291,6 +291,39 @@ class Pathways(unittest.TestCase):
                 p = self.act("rq_export", area, live=True)
                 artifact = rq.download(self.s, p, "mgr", self.t, "tenant", True)
                 self.assertEqual(artifact["report"]["product"], area)
+                if area == "Risk":
+                    from test_regulatory import exercise
+
+                    exercise(self, self.s, self.plan, artifact)
+                elif os.getenv("IDSS_ARCHIVE"):
+                    from test_regulatory import exercise
+
+                    sandbox = {"product_evidence": self.s["product_evidence"]}
+                    source = examples()["plan_load"]
+                    source.update(period="2026", versions=self.plan["versions"])
+                    for member in source["members"]:
+                        member["measures"] = {"local": "Met"}
+                    population.apply(
+                        sandbox,
+                        "plan_load",
+                        dict(packet=json.dumps(source)),
+                        "loader",
+                        True,
+                        self.t,
+                    )
+                    plan = sandbox["populations"][0]
+                    params = dict(
+                        id=plan["id"], ticket="Release", check="Verified", product=area
+                    )
+                    population.apply(sandbox, "plan_review", params, "qa", True, self.t)
+                    for op, actor in [("rq_sign", "director"), ("rq_export", "mgr")]:
+                        rq.apply(sandbox, op, params, actor, True, self.t, "tenant")
+                    exercise(
+                        self,
+                        sandbox,
+                        plan,
+                        rq.download(sandbox, params, "mgr", self.t, "tenant", True),
+                    )
                 for tenant, day in [
                     ("different", self.t),
                     ("tenant", dt.date(2026, 12, 20)),

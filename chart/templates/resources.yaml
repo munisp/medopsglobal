@@ -1,4 +1,5 @@
 {{- $name := .Chart.Name }}
+{{- if and .Values.filingClaim (or (not .Values.production) .Values.pilot (not .Values.filingConfig)) }}{{ fail "Regulatory storage needs a production profile and filing configuration" }}{{ end }}
 {{- if .Values.pilot }}
 {{- if or (not (has .Values.pilot (list "stedi" "partner" "plan"))) .Values.production .Values.ediSecret (ne .Values.scheduler "temporal") }}{{ fail "pilot requires isolated test configuration" }}{{ end }}
 {{- if ne .Release.Namespace (printf "medops-pilot-%s" .Values.pilot) }}{{ fail "pilot namespace mismatch" }}{{ end }}
@@ -74,6 +75,14 @@ spec:
             {{- end }}
             {{- end }}
             - {name: IMAGE, value: {{ $.Values.image | quote }}}
+            {{- if and $.Values.filingClaim (eq $role "api") }}
+            - {name: MEDOPS_FILING_ROOT, value: /var/lib/medops/filing}
+            {{- range $key := list "MEDOPS_FILING_AUTHORITY" "MEDOPS_RECEIPT_AUTHORITY" "MEDOPS_FILING_ROUTES" "MEDOPS_FILING_PROFILES" "MEDOPS_FILING_LIVE" }}
+            - name: {{ $key }}
+              valueFrom:
+                configMapKeyRef: {name: {{ $.Values.filingConfig | quote }}, key: {{ $key }}}
+            {{- end }}
+            {{- end }}
             {{- if and $.Values.medicationClaim (eq $role "api") }}
             - {name: MEDOPS_MEDICATION_FILE, value: /etc/medops/medications/terms.csv}
             - {name: MEDOPS_MEDICATION_SHA256, value: {{ required "Set medicationDigest" $.Values.medicationDigest | quote }}}
@@ -115,6 +124,9 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if and $.Values.filingClaim (eq $role "api") }}
+            - {name: filings, mountPath: /var/lib/medops/filing}
+            {{- end }}
             {{- if and $.Values.medicationClaim (eq $role "api") }}
             - {name: medications, mountPath: /etc/medops/medications, readOnly: true}
             {{- end }}
@@ -146,6 +158,10 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if and $.Values.filingClaim (eq $role "api") }}
+        - name: filings
+          persistentVolumeClaim: {claimName: {{ $.Values.filingClaim | quote }}}
+        {{- end }}
         {{- if and $.Values.medicationClaim (eq $role "api") }}
         - name: medications
           persistentVolumeClaim: {claimName: {{ $.Values.medicationClaim | quote }}, readOnly: true}
