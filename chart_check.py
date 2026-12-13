@@ -53,6 +53,7 @@ for field in (
     "ediSecret",
     "ediCatalogClaim",
     "ediAuthority",
+    "iqAuthority",
     "sloAuthority",
     "sloReport",
 ):

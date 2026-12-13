@@ -37,6 +37,12 @@ def verify(packet, tenant, t):
     try:
         r = signed(packet)
         product = r["product"]
+        if product != "Revenue" and (
+            os.getenv("MODE") == "deployed" or "qualification" in r
+        ):
+            from iq_qualification import validate
+
+            validate(product, r["qualification"])
         start, end = map(dt.date.fromisoformat, (r["issued"], r["expires"]))
         require(start <= t < end <= start + dt.timedelta(days=90))
         require(
@@ -100,7 +106,29 @@ def apply(s, op, p, actor, live, t, tenant):
             for product in ("Integrity", link["product"]):
                 evidence = s.get("product_evidence", {}).get(product)
                 require(evidence, "Current " + product + " evidence required")
-                require(verify(evidence["packet"], tenant, t)["product"] == product)
+                approval = verify(evidence["packet"], tenant, t)
+                require(approval["product"] == product)
+                if "qualification" in approval:
+                    if product == "Quality":
+                        plan = find(s["populations"], dict(id=link["plan"]))
+                        require(
+                            approval["qualification"]["versions"]
+                            == digest(plan["versions"]),
+                            "Measure version has changed",
+                        )
+                    elif product == "Integrity":
+                        lib = next(
+                            (x for x in s["libraries"] if x["version"] == c["version"]),
+                            None,
+                        )
+                        require(
+                            lib
+                            and digest(
+                                {k: lib[k] for k in ("source", "terms", "version")}
+                            )
+                            == approval["qualification"]["library"],
+                            "Review library has changed",
+                        )
         if p["decision"] != "Return":
             require(
                 active(c) and stamp(c) == link["stamp"],

@@ -1,5 +1,7 @@
 # MedOps IQ operator guide
 
+See the [production handoff](LAUNCH.md) for mandatory product qualifications, the initial pilot and release checks.
+
 IQ is a native MedOps workspace written from public [iQuartic product descriptions](https://iquartic.com/products/). The [capability map](INTELLIGENCE.md) describes the differences. This release shares case, tenant, revision and reviewer controls. There is no connection to iQuartic infrastructure or claim of vendor equivalence. The four product cards share one application and billing account. The service checks IQ bundles against the tenant's paid contract. Risk and Quality currently share one cohort entitlement.
 
 ## Launch order

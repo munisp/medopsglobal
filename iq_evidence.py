@@ -22,6 +22,14 @@ def assemble(root):
             stream.seek(0)
             evidence[k] = hashlib.file_digest(stream, "sha256").hexdigest()
     require(len(set(evidence.values())) == len(evidence))
+    qualification = root / "qualification.json"
+    if qualification.exists():
+        require(not qualification.is_symlink())
+        result = json.loads(qualification.read_bytes())
+        from iq_qualification import validate
+
+        validate(r["product"], result)
+        r["qualification"] = result
     return dict(r, evidence=evidence)
 
 

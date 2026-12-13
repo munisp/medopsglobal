@@ -77,7 +77,7 @@ def samples(records, lib):
         yield split, text(r, "group"), rows, len(gold), patient
 
 
-def evaluate(records, lib, model=None):
+def evaluate(records, lib, model=None, *, teacher=None):
     baseline = None
     if model is not None and "model" in model:
         require(model["model_digest"] == digest(model["model"]))
@@ -86,6 +86,9 @@ def evaluate(records, lib, model=None):
     if model is None:
         train = [x for split, _, rows, _, _ in data if split == "train" for x in rows]
         require({y for _, y in train} == {0, 1}, "Need both classes")
+        if teacher is not None:
+            require(len(train) == len(teacher) and all(0 <= x <= 1 for x in teacher))
+            train = [(x, 0.75 * y + 0.25 * z) for (x, y), z in zip(train, teacher)]
         w = {}
         for epoch in range(12):
             for x, y in train:

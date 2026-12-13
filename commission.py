@@ -234,6 +234,15 @@ def partners():
     result = specialist.fetch({"source": os.environ["FHIR_CHECK_EOB"]})
     if result["status"] != "active":
         raise ValueError()
+    import chart_intelligence
+
+    chart = chart_intelligence.inline(
+        os.environ["AUTOMATION_TENANT"],
+        dict(ehr="Default", name=os.environ["FHIR_CHECK_EOB"]),
+        dict(document=os.environ["FHIR_CHECK_DOCUMENT"]),
+    )
+    if not chart["body"].strip() or len(chart["body"]) > 180000:
+        raise ValueError()
     health = get(
         os.environ["PAYER_URL"].rstrip("/") + "/health",
         headers={"Authorization": "Bearer " + os.environ["PAYER_TOKEN"]},
@@ -265,6 +274,7 @@ def check(folder, online):
         "FHIR_URL",
         "FHIR_TOKEN",
         "FHIR_CHECK_EOB",
+        "FHIR_CHECK_DOCUMENT",
         "PAYER_TENANT",
         "PAYER_URL",
         "PAYER_TOKEN",
@@ -308,7 +318,10 @@ def check(folder, online):
             errors.append("Use independent monitoring and release keys")
     except Exception:
         errors.append("Monitoring authority missing or invalid")
-    config_ok = not errors
+    import launch
+
+    now = dt.datetime.now(dt.timezone.utc).date()
+    errors.extend(launch.check_iq(folder, now))
     try:
         errors.extend(
             evidence(
@@ -317,7 +330,12 @@ def check(folder, online):
         )
     except (KeyError, TypeError, ValueError, OSError):
         errors.append("Acceptance manifest unavailable")
-    if online and config_ok:
+    if online and not errors:
+        try:
+            errors.extend(launch.installed(folder, now))
+        except Exception:
+            errors.append("IQ workspace approval verification failed")
+    if online and not errors:
         for test in [
             prices,
             merchant,

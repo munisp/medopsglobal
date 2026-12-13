@@ -46,3 +46,13 @@ PAYER_TENANT=
 TB_WORKER=local
 # Configure LEDGER_DATABASE_URL and TB_* connection variables on the ledger host only in external mode.
 # FHIR_CHECK_EOB is an authorized synthetic record ID on the protected acceptance runner.
+# Protected acceptance runner only. Supply an authorized synthetic EOB and matching inline text DocumentReference.
+FHIR_CHECK_EOB=
+FHIR_CHECK_DOCUMENT=
+# Public verification key supplied to the acceptance runner and medops-iq-approval ConfigMap.
+MEDOPS_IQ_AUTHORITY=
+# To start with Revenue + Integrity only, set EVERY offered tier on both the runner and runtime.
+# MEDOPS_PRODUCTS_PRACTICE=Revenue,Integrity
+# MEDOPS_PRODUCTS_GROUP=Revenue,Integrity
+# MEDOPS_PRODUCTS_ENTERPRISE=Revenue,Integrity
+# For hybrid pricing use STARTER, PROFESSIONAL, GROWTH and ENTERPRISE suffixes.

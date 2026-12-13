@@ -10,6 +10,15 @@ from iq_validation import eligible, features, predict
 ACTIONS = {"iq_model", "iq_reference"}
 
 
+def qualified_model(approval, r):
+    if "qualification" in approval:
+        require(
+            approval["qualification"]["model"]
+            == digest(dict(library=r["library"], weights=r["weights"])),
+            "Clinical validation applies to another model",
+        )
+
+
 def current(s, product, tenant, t):
     record = s.get("product_evidence", {}).get(product)
     require(
@@ -22,6 +31,21 @@ def guard(s, cid, tenant, t):
     if any(c["case"] == cid for c in s.get("charts", [])):
         current(s, "Integrity", tenant, t)
         current(s, "Revenue", tenant, t)
+        approval = verify(s["product_evidence"]["Integrity"]["packet"], tenant, t)
+        if "qualification" in approval:
+            libs = {
+                lib["version"]: library_hash(lib)
+                for lib in s.get("libraries", [])
+                if lib.get("reviewer")
+            }
+            require(
+                all(
+                    libs.get(c["version"]) == approval["qualification"]["library"]
+                    for c in s["charts"]
+                    if c["case"] == cid
+                ),
+                "Chart library is outside the approved release",
+            )
 
 
 def payload(envelope, tenant, t, kind):
@@ -68,6 +92,9 @@ def apply(s, op, p, actor, tenant, t):
                 "evidence"
             ]["nlp_validation"]
         )
+        qualified_model(
+            verify(s["product_evidence"]["Integrity"]["packet"], tenant, t), r
+        )
         target, key = s, "iq_model"
     else:
         plan = find(s["populations"], p)
@@ -85,6 +112,9 @@ def apply(s, op, p, actor, tenant, t):
             and r["segment"] == plan["segment"]
             and r["period"] == plan["period"]
         )
+        approval = verify(s["product_evidence"]["Quality"]["packet"], tenant, t)
+        if "qualification" in approval:
+            require(approval["qualification"]["versions"] == digest(plan["versions"]))
         measures = {k for m in plan["members"] for k in m["measures"]}
         require(
             isinstance(r["rates"], dict) and set(r["rates"]) == measures and measures
@@ -116,6 +146,7 @@ def model(s, tenant, t):
     try:
         r = payload(s["iq_model"]["packet"], tenant, t, "iq_model")
         approval = verify(s["product_evidence"]["Integrity"]["packet"], tenant, t)
+        qualified_model(approval, r)
         require(r["validation"] == approval["evidence"]["nlp_validation"])
         lib = next(x for x in reversed(s["libraries"]) if x.get("reviewer"))
         require(r["library"] == library_hash(lib))
@@ -183,6 +214,10 @@ def benchmarks(s, reports, tenant, t):
         try:
             r = payload(plan["iq_reference"]["packet"], tenant, t, "iq_reference")
             approval = verify(s["product_evidence"]["Quality"]["packet"], tenant, t)
+            if "qualification" in approval:
+                require(
+                    approval["qualification"]["versions"] == digest(plan["versions"])
+                )
             require(
                 r["rights"] == approval["evidence"]["benchmark_rights"]
                 and r["cohort"] == plan["fingerprint"]
