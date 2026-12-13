@@ -66,7 +66,10 @@ class Commission(unittest.TestCase):
             commission.prices()
             with patch(
                 "commission.get",
-                return_value={**price("price_Practice"), "livemode": False},
+                return_value={
+                    **price("price_" + next(iter(billing.PLANS))),
+                    "livemode": False,
+                },
             ):
                 with self.assertRaises(ValueError):
                     commission.prices()

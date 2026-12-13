@@ -14,6 +14,16 @@ PLANS = {
 }[d.slug]
 
 
+# New subscriptions only in dedicated deployments. Preserve legacy price IDs by default.
+if d.slug == "medops-global" and os.getenv("MEDOPS_PRICING") == "hybrid":
+    PLANS = {
+        "Starter": 49900,
+        "Professional": 150000,
+        "Growth": 500000,
+        "Enterprise": 1500000,
+    }
+
+
 def init(q):
     adjustments.init(q)
     q(

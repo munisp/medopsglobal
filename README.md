@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Recover, Audit and Prevent — setup, workflow and limitations](docs/SUITE.md)
+
 **Staging candidate • X12 exchange**
 
 [Production controls, mailbox, EFT matching and release procedure](docs/PRODUCTION-EDI.md)

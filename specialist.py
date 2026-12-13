@@ -6,6 +6,27 @@ def tasks(s, t):
     for r in s["items"]:
         if r["state"] == "Closed":
             continue
+        if r.get("team") and r["state"] == "Review":
+            import hashlib
+
+            for role, task in {
+                "Coding reviewer": "Check procedure, units and coding references against the remittance.",
+                "Evidence reviewer": "Review documentation references against the denial reason.",
+                "Policy reviewer": "Verify payer policy version and filing window against service date.",
+            }.items():
+                yield r["id"], role, dict(
+                    reason=r["reason"],
+                    stage="Review",
+                    next=task,
+                    revision=hashlib.sha256(r["proof"].encode()).hexdigest(),
+                )
+        if r.get("follow", {}).get("alert"):
+            yield r["id"], "AR escalation", dict(
+                reason=r["reason"],
+                stage=r["state"],
+                next="Review overdue follow-up and record payer response.",
+                due=r["follow"]["next"],
+            )
         action = {
             "Investigate": steps[r["reason"]],
             "Review": "Verify appeal evidence and actual payer cutoff.",
@@ -17,19 +38,54 @@ def tasks(s, t):
         )
 
 
-def fetch(p):
+def connections(tenant):
+    from urllib.parse import urlsplit
+
+    result = {}
+    if tenant and tenant == os.getenv("FHIR_TENANT"):
+        for name in (
+            "Default",
+            "Epic",
+            "Oracle",
+            "athenahealth",
+            "WebPT",
+            "Medplum",
+            "Other",
+        ):
+            prefix = "FHIR_" if name == "Default" else "FHIR_" + name.upper() + "_"
+            base = os.getenv(prefix + "URL", "")
+            parsed = urlsplit(base)
+            if (
+                parsed.scheme == "https"
+                and parsed.hostname
+                and not (
+                    parsed.username
+                    or parsed.password
+                    or parsed.query
+                    or parsed.fragment
+                )
+                and os.getenv(prefix + "TOKEN")
+            ):
+                result[name] = prefix
+    return result
+
+
+def fetch(p, tenant=None):
+    prefix = connections(tenant)[p["connection"]] if p.get("connection") else "FHIR_"
     code = p["source"]
     if not re.fullmatch(r"[A-Za-z0-9.-]{1,64}", code):
         raise ValueError("Invalid resource id")
     res = requests.get(
-        os.environ["FHIR_URL"].rstrip("/") + "/ExplanationOfBenefit/" + code,
+        os.environ[prefix + "URL"].rstrip("/") + "/ExplanationOfBenefit/" + code,
         headers={
-            "Authorization": "Bearer " + os.environ["FHIR_TOKEN"],
+            "Authorization": "Bearer " + os.environ[prefix + "TOKEN"],
             "Accept": "application/fhir+json",
         },
         timeout=10,
         allow_redirects=False,
     )
+    if res.is_redirect is True:
+        raise ValueError("FHIR read failed")
     res.raise_for_status()
     e = res.json()
     if e.get("id") != code or e.get("resourceType") != "ExplanationOfBenefit":
@@ -39,3 +95,31 @@ def fetch(p):
 
 def merge(s, p, data, t):
     apply(s, "fhir", dict(p, resource=json.dumps(data)), t)
+
+
+def appeal_sections(case, evidence):
+    """Ground each section in supplied material. Never send raw evidence to a model."""
+    from common import text
+
+    coding = text(evidence, "coding", 500)
+    records = text(evidence, "records", 500)
+    policy = text(evidence, "policy", 500)
+    correction = text(evidence, "correction", 500)
+    focus = {
+        "Eligibility": "Please reconcile coverage on the date of service with the eligibility record.",
+        "Authorization": "Please compare the authorization period and approved units with the billed service.",
+        "Documentation": "Please identify any remaining documentation requirement after reviewing the cited records.",
+        "Underpayment": "Please itemize the allowed amount, patient responsibility and contractual adjustments.",
+    }
+    return [
+        (
+            "Coding review",
+            f"Please review the billed service and associated coding evidence. {coding}",
+        ),
+        (
+            "Supporting documentation",
+            f"Please consider the following references in the redetermination. {records}",
+        ),
+        ("Policy basis", f"{policy}\n{focus[case['reason']]}"),
+        ("Requested correction", f"{correction}"),
+    ]

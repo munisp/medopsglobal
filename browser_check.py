@@ -29,7 +29,9 @@ with sync_playwright() as p:
                 page.wait_for_selector(".row")
 
                 def act(k, *values):
-                    page.click("[data-act=" + k + "]")
+                    page.locator(
+                        "[data-act=" + k + "], [data-op=" + k + "]"
+                    ).first.click()
                     for el, x in zip(
                         page.locator("dialog label :is(input,textarea,select)").all(),
                         values,
@@ -63,6 +65,53 @@ with sync_playwright() as p:
                 page.wait_for_selector("text=No outbound integration enabled")
                 page.click("#plans")
                 page.wait_for_selector("text=payment processor disconnected")
+
+                def tab(name):
+                    page.click('[data-tab="' + name + '"]')
+
+                tab("Audit")
+                act(
+                    "publish_rule",
+                    "Sample Plan",
+                    "TEST1",
+                    "2020-01-01",
+                    "2099-01-01",
+                    "95",
+                    "5",
+                    "Required",
+                    "v1",
+                    "Schedule A",
+                )
+                act(
+                    "audit_batch",
+                    '[{"name":"LINE-001","payer":"Sample Plan","procedure":"TEST1","service":"2025-01-01","units":"2","paid":"110","responsibility":"20","other":"0","balance":"0"}]',
+                )
+                page.wait_for_selector("text=$60.00 gap")
+                act("audit_open", "2099-01-01", "Ari", "Verified")
+                page.click('[data-op="open"]')
+                assert "LINE-001" in page.locator("#panel h2").inner_text()
+                tab("Prevent")
+                act(
+                    "screen",
+                    "TEST-VISIT",
+                    "Sample Plan",
+                    "TEST1",
+                    "Rehab",
+                    "2025-01-01",
+                    "2",
+                    "Verified",
+                    "Complete",
+                )
+                page.wait_for_selector("text=Authorization missing")
+                act("auth_record", "Approved", "REF-1", "2024-01-01", "2026-01-01", "2")
+                act("auth_review", "Verified")
+                page.wait_for_selector("text=Authorization Approved")
+                for name in ("Recover", "Benchmarks", "Connections", "Fees"):
+                    tab(name)
+                    page.wait_for_selector("#workspace h1")
+                assert page.evaluate(
+                    "document.documentElement.scrollWidth<=innerWidth+1"
+                )
                 print(width, "PASS", flush=True)
                 page.close()
             finally:

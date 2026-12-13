@@ -134,6 +134,7 @@ def apply(s, a, p, t):
             require(p["reason"] in steps)
             r.update(verified_note=r["note"], reason=p["reason"])
         elif a == "prepare" and state in ["Investigate", "Review"]:
+            r.pop("team", None)
             r["proof"] = text(p, "proof", 3000)
             r["state"] = "Review"
         elif a == "approve" and state == "Review":

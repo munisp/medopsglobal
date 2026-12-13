@@ -29,12 +29,19 @@ def queue(r, a, p, t, actor):
             r["state"] == "Approved" and r["due"] >= str(t),
             "Check approval and filing deadline",
         )
+    elif a == "status":
+        require(r["state"] == "Filed")
     else:
         require(r["state"] == "Investigate")
     r.setdefault("requests", []).append(
         dict(
             id=uuid.uuid4().hex,
-            kind="appeal" if a == "dispatch" else "eligibility",
+            kind={
+                "dispatch": "appeal",
+                "authorization": "authorization",
+                "status": "status",
+                "inquiry": "eligibility",
+            }[a],
             state="queued",
             authorized=actor,
             destination=hashlib.sha256(
@@ -54,6 +61,15 @@ def pending(r):
     )
 
 
+def outcomes(kind):
+    return {
+        "appeal": ("accepted", "rejected"),
+        "eligibility": ("active", "inactive", "unknown"),
+        "authorization": ("accepted", "rejected"),
+        "status": ("processing", "paid", "denied", "unknown"),
+    }[kind]
+
+
 def update(r, p, t):
     require(pending(r))
     x = r["requests"][-1]
@@ -68,7 +84,11 @@ def update(r, p, t):
         return
     if p["action"] == "start":
         require(x["state"] == "queued")
-        if x["kind"] == "appeal" and r["due"] < str(t.date()):
+        if (
+            (x["kind"] == "authorization" and r["service"] < str(t.date()))
+            or (x["kind"] == "status" and r["follow"]["until"] < str(t.date()))
+            or (x["kind"] == "appeal" and r["due"] < str(t.date()))
+        ):
             x.update(state="expired")
             return
         x.update(state="sending", due=int(t.timestamp()) + 90)
@@ -80,10 +100,7 @@ def update(r, p, t):
             and p.get("check") == "Verified",
             "A separate reviewer must verify the partner evidence",
         )
-        require(
-            p.get("result")
-            in ("accepted", "rejected", "active", "inactive", "unknown", "not_received")
-        )
+        require(p.get("result") in (*outcomes(x["kind"]), "not_received"))
         ticket = text(p, "ticket")
         receipt = text(p, "receipt")
         require(re.fullmatch(r"[A-Za-z0-9_.:/-]{1,120}", receipt))
@@ -103,16 +120,15 @@ def update(r, p, t):
             due=int(t.timestamp()) + 300,
         )
         return
-    require(
-        state
-        in (
-            ("accepted", "rejected")
-            if x["kind"] == "appeal"
-            else ("active", "inactive", "unknown")
-        )
-    )
+    require(state in outcomes(x["kind"]))
     receipt = text(p, "receipt")
     x.update(state=state, receipt=receipt)
+    if x["kind"] == "status" and state in ("paid", "denied", "unknown"):
+        r["follow"].update(auto=False, alert=True, next=str(t.date()))
+    if x["kind"] == "authorization":
+        r.update(
+            decision="Awaiting decision" if state == "accepted" else "Request rejected"
+        )
     if x["kind"] == "appeal":
         if state == "accepted":
             r.update(state="Filed", confirmation=receipt)
@@ -149,6 +165,10 @@ def request(r, send):
                 outstanding_cents=r["amount"] - r["paid"],
                 currency="USD",
             )
+        if x["kind"] == "authorization":
+            payload.update(
+                service=r["service"], procedure=r["procedure"], units=r["units"]
+            )
         response = requests.post(url, json=payload, **args)
     else:
         response = requests.get(url + "/" + key, **args)
@@ -159,11 +179,7 @@ def request(r, send):
         and data.get("id") == key
         and data.get("kind") == x["kind"]
     )
-    allowed = (
-        ("accepted", "rejected")
-        if x["kind"] == "appeal"
-        else ("active", "inactive", "unknown")
-    )
+    allowed = outcomes(x["kind"])
     require(
         data.get("state") in allowed
         and response.status_code != 202
@@ -184,7 +200,7 @@ def work(db, change, paid):
             return
     ids = [
         r["id"]
-        for r in json.loads(row[1])["items"]
+        for r in json.loads(row[1])["items"] + json.loads(row[1]).get("screens", [])
         if pending(r)
         and r["requests"][-1]["state"] != "review"
         and r["requests"][-1]["due"] <= time.time()
@@ -195,7 +211,10 @@ def work(db, change, paid):
                 "SELECT rev,body FROM spaces WHERE tenant=?", (tenant,)
             ).fetchone()
             active = not paid or billing.valid(q, tenant)
-        r = find(json.loads(body)["items"], dict(id=rid))
+        r = find(
+            json.loads(body)["items"] + json.loads(body).get("screens", []),
+            dict(id=rid),
+        )
         if not pending(r):
             continue
         x = r["requests"][-1]
@@ -209,6 +228,14 @@ def work(db, change, paid):
                 != hashlib.sha256(
                     os.environ["PAYER_URL"].rstrip("/").encode()
                 ).hexdigest()
+            ):
+                continue
+            if (
+                x["kind"] in ("authorization", "status")
+                and os.getenv(
+                    "MEDOPS_AUTH" if x["kind"] == "authorization" else "MEDOPS_STATUS"
+                )
+                != "enabled"
             ):
                 continue
             if not active:

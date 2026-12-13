@@ -16,6 +16,7 @@ async function sync(fields){
  if(res.status===401&&!fields){location.assign('/login');return}
  if(res.status===402)throw Error('An active subscription is required. Open Billing.');if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'Request failed • '+res.status)
  state=await res.json()
+ if(window.productsView)window.productsView()
  $('mode').textContent=state.demo?'Sandbox  /  Synthetic records only':'Workspace';$('logout').hidden=state.demo
  if(state.demo===false)$('top').innerHTML=buttons(cfg.top)
  $('stats').innerHTML=state.metrics.map(([k,v])=>'<article>'+esc(k)+'<strong>'+esc(v)+'</strong></article>').join('')

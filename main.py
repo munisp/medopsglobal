@@ -3,6 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
+import suite
 import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
@@ -171,11 +172,23 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                 raise ValueError("Another update arrived. Refresh and retry.")
             if action == "tick":
                 reconciled = billing.reconcile(q, s, tenant, today())
-                if not d.tick(s, today()) and not reconciled:
+                followed = suite.tick(s, today(), tenant, bool(issuer))
+                if not d.tick(s, today()) and not reconciled and not followed:
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action == "connector":
+                if action == "policy_import":
+                    suite.ingest(s, p, today())
+                elif action in suite.ACTIONS:
+                    suite.apply(s, action, p, today(), actor, tenant, bool(issuer))
+                    if action in ("publish_rule", "screen", "audit_batch"):
+                        records = {
+                            "publish_rule": "rules",
+                            "screen": "screens",
+                            "audit_batch": "audits",
+                        }
+                        p = dict(id=s[records[action]][-1]["id"])
+                elif action == "connector":
                     specialist.merge(s, p, p["_external"], today())
                 else:
                     if (
@@ -234,7 +247,14 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     ):
                         from common import find
 
-                        row = find(s["items"], p)
+                        row = find(
+                            (
+                                s["items"] + s.get("screens", [])
+                                if action in ("payer_start", "payer_result")
+                                else s["items"]
+                            ),
+                            p,
+                        )
                         if action in ("dispatch", "inquiry"):
                             if not payer.configured(tenant):
                                 raise ValueError("Connect an approved partner first")
@@ -252,6 +272,13 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                                         else ""
                                     ),
                                 )
+                            if (
+                                action == "payer_start"
+                                and row["requests"][-1]["kind"] == "authorization"
+                                and row.get("policy")
+                                != (suite.rule(s, row) or {}).get("id")
+                            ):
+                                p = dict(p, action="cancel")
                             payer.update(row, p, dt.datetime.now(dt.timezone.utc))
                     else:
                         if issuer and action == "remit":
@@ -259,6 +286,9 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         d.apply(s, action, p, today())
                     if action == "remit":
                         s["importer"] = actor
+                        s["signed_remit"] = bool(
+                            issuer and os.getenv("EDI_BANK_PUBLIC")
+                        )
                     if action in ("payment", "allocate", "reverse"):
                         delta = row["paid"] - before
                         entry = uuid.uuid4().hex
@@ -272,7 +302,19 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                             )
                             item.update(reversed_by=actor, reversal=entry)
                         else:
-                            row["postings"][-1].update(actor=actor, journal=entry)
+                            row["postings"][-1].update(
+                                actor=actor,
+                                journal=entry,
+                                agreement=row.get("terms", {}).get("id"),
+                                bank_verified=action == "allocate"
+                                and (
+                                    not issuer
+                                    or bool(
+                                        os.getenv("EDI_BANK_PUBLIC")
+                                        and s.get("signed_remit")
+                                    )
+                                ),
+                            )
                         q(
                             "INSERT INTO journals VALUES(?,?,?,?,?)",
                             (entry, tenant, *sides, abs(delta)),
@@ -338,12 +380,15 @@ def api():
                 abort(400)
             if not set(roles) & {"operator", "admin"}:
                 abort(403)
-            if data["action"] in d.admin and "admin" not in roles:
+            if (
+                data["action"] in d.admin or data["action"] in suite.ADMIN
+            ) and "admin" not in roles:
                 abort(403)
             if (
                 not isinstance(data["action"], str)
                 or not data["action"]
-                or data["action"] in ("tick", "payer_start", "payer_result")
+                or data["action"]
+                in ("tick", "payer_start", "payer_result", "policy_import")
             ):
                 abort(400)
             if (
@@ -363,7 +408,11 @@ def api():
                 if d.slug != "govwiniq" and os.getenv("FHIR_TENANT") != tenant:
                     abort(403)
                 try:
-                    data["fields"]["_external"] = specialist.fetch(data["fields"])
+                    data["fields"]["_external"] = (
+                        specialist.fetch(data["fields"], tenant)
+                        if data["fields"].get("connection")
+                        else specialist.fetch(data["fields"])
+                    )
                 except (requests.RequestException, KeyError):
                     return {
                         "error": "Connector unavailable or incomplete configuration"
@@ -405,6 +454,7 @@ def display(s, tenant=None):
                 row["detail"] += "\nAvailable (verify before booking)\n" + "\n".join(
                     member["slots"]
                 )
+    out["suite"] = suite.dashboard(s, today(), tenant)
     return out
 
 
@@ -459,11 +509,19 @@ def sweep():
     for (tenant,) in tenants:
         change(tenant, "scheduler", "tick", {})
     if issuer:
+        try:
+            suite.poll_policies(change)
+        except Exception:
+            app.logger.error(
+                "Policy feed failed. Confirm feed format and version history."
+            )
         exchange.work(db)
         try:
             edi_inbox.poll(db)
         except Exception:
-            app.logger.error("EDI mailbox not advanced. Check partner configuration and inbox availability.")
+            app.logger.error(
+                "EDI mailbox not advanced. Check partner configuration and inbox availability."
+            )
         payer.work(db, change, True)
     agents.work(db, 5)
     ops.drain(db)
