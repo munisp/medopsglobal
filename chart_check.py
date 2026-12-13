@@ -94,3 +94,38 @@ for obj in yaml.safe_load_all(rendered):
     )
 assert seen == {"api", "worker", "consumer", "outbox"}
 print("PASS EDI isolation")
+
+for pilot in ("stedi", "partner", "plan"):
+    profile = [
+        "helm",
+        "template",
+        "medops-global",
+        "chart",
+        "-f",
+        f"deploy/pilots/{pilot}.yaml",
+    ]
+    assert subprocess.run(profile, capture_output=True).returncode != 0
+    profile.extend(["--namespace", "medops-pilot-" + pilot])
+    resources = list(yaml.safe_load_all(subprocess.check_output(profile)))
+    roles = set()
+    for obj in resources:
+        if not obj or obj["kind"] != "Deployment":
+            continue
+        k.validate(obj, "1.32.0", strict=True)
+        app = obj["spec"]["template"]["spec"]["containers"][0]
+        roles.add(app["name"])
+        env = {x["name"]: x.get("value") for x in app["env"]}
+        assert (
+            env["EDI_USAGE"] == "T"
+            and env["EDI_ENABLED"] == "0"
+            and env["PAYER_ENABLED"] == "no"
+        )
+        assert env["BILLING_MODE"] == "test" and env["EDI_PROVIDER"] == pilot
+        assert ("Risk" in env["MEDOPS_PRODUCTS_ENTERPRISE"]) == (pilot == "plan")
+    assert roles == {"api", "worker", "consumer", "outbox"}
+    for setting in ("production=true", "ediSecret=live", "scheduler=cron"):
+        assert (
+            subprocess.run(profile + ["--set", setting], capture_output=True).returncode
+            != 0
+        )
+    print("PASS isolated pilot", pilot)

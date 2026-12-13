@@ -1,0 +1,8 @@
+pilot: partner
+production: false
+outbox: true
+dapr: true
+apisixRoute: true
+scheduler: temporal
+consumer: true
+iqAuthority: medops-iq-approval

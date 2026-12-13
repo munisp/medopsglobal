@@ -39,7 +39,7 @@ spec:
   metadata:
     - name: brokers
       secretKeyRef: {name: {{ .Values.daprKafkaSecret }}, key: brokers}
-    - {name: consumerGroup, value: {{ .Chart.Name }}-outbox}
+    - {name: consumerGroup, value: {{ ternary .Release.Namespace .Chart.Name (ne .Values.pilot "") }}-outbox}
     - {name: disableTls, value: "false"}
     - {name: authType, value: "password"}
     - name: saslUsername

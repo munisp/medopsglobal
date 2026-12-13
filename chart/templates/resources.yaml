@@ -1,4 +1,8 @@
 {{- $name := .Chart.Name }}
+{{- if .Values.pilot }}
+{{- if or (not (has .Values.pilot (list "stedi" "partner" "plan"))) .Values.production .Values.ediSecret (ne .Values.scheduler "temporal") }}{{ fail "pilot requires isolated test configuration" }}{{ end }}
+{{- if ne .Release.Namespace (printf "medops-pilot-%s" .Values.pilot) }}{{ fail "pilot namespace mismatch" }}{{ end }}
+{{- end }}
 {{- if and .Values.production (not .Values.iqAuthority) }}{{ fail "production requires IQ approval authority" }}{{ end }}
 {{- if not (has .Values.scheduler (list "temporal" "cron")) }}{{ fail "choose temporal or cron" }}{{ end }}
 {{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
@@ -55,6 +59,20 @@ spec:
             - secretRef: {name: {{ $.Values.ediSecret | quote }}}
             {{- end }}
           env:
+            {{- if $.Values.pilot }}
+            - {name: MEDOPS_PILOT, value: {{ $.Values.pilot | quote }}}
+            - {name: BILLING_MODE, value: "test"}
+            - {name: ENABLE_LIVE_BILLING, value: "no"}
+            - {name: EDI_ENABLED, value: "0"}
+            - {name: EDI_POLL, value: "0"}
+            - {name: EDI_USAGE, value: "T"}
+            - {name: EDI_PROVIDER, value: {{ $.Values.pilot | quote }}}
+            - {name: PAYER_ENABLED, value: "no"}
+            - {name: KAFKA_GROUP, value: {{ $.Release.Namespace | quote }}}
+            {{- range $tier := list "PRACTICE" "GROUP" "ENTERPRISE" "STARTER" "PROFESSIONAL" "GROWTH" }}
+            - {name: MEDOPS_PRODUCTS_{{ $tier }}, value: {{ ternary "Revenue,Integrity,Risk,Quality" "Revenue,Integrity" (eq $.Values.pilot "plan") | quote }}}
+            {{- end }}
+            {{- end }}
             - {name: IMAGE, value: {{ $.Values.image | quote }}}
             {{- if and $.Values.medicationClaim (eq $role "api") }}
             - {name: MEDOPS_MEDICATION_FILE, value: /etc/medops/medications/terms.csv}

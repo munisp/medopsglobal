@@ -64,3 +64,23 @@ deploy/release.sh validate-production
 ```
 
 The offline check deliberately reports incomplete live checks. The online check first verifies local approvals. It then compares them with the candidate tenant's stored envelopes and checks configured services. Review every issue with its owner. The release command uses the same checks. A pass permits release review only. Require the designated human go-live decision and rollback plan. Keep autonomous dispatch off until the [supervision requirements](SUPERVISOR.md) are independently met.
+
+## Three cloud-agnostic pilot environments
+
+The Kubernetes and Helm profiles use no cloud-specific API, identity provider or storage class. Select any compatible managed or on-premises cluster. Prepare three namespaces or separate clusters with the same namespace names. Each needs its own database, Temporal namespace, Kafka credentials and topics, ledger, test Stripe configuration, DNS, TLS certificate, EHR test endpoint, OIDC client, test signing keys and synthetic data. Never point a pilot at production resources. Network separation and storage isolation require the operator to provision the underlying services. Namespaces alone do not establish those boundaries.
+
+| Profile | Namespace | Use |
+|---|---|---|
+| stedi | medops-pilot-stedi | Professional billing for PT, rehabilitation, sports medicine and orthopedics through the Stedi path |
+| partner | medops-pilot-partner | Second practice or alternate clearinghouse using the contracted gateway interface. Obtain the selected vendor specification and qualification evidence before real exchange. |
+| plan | medops-pilot-plan | Full suite for health-plan Risk and Quality comparisons with independent fixtures. No payer dispatch. |
+
+Install APISIX CRDs and ingress, Dapr, network policy support and the Temporal service. In each namespace provision the runtime and Kafka Secrets medops-global-runtime and medops-global-kafka, TLS Secret medops-global-tls and test ConfigMap medops-iq-approval. Set PUBLIC_URL inside the runtime Secret to the namespace subdomain on BASE_DOMAIN. Set CONTEXT, BASE_DOMAIN and IMAGE on the protected runner. Use the registry's immutable digest. Run the following from the repository root.
+
+```sh
+for pilot in stedi partner plan; do
+  sh deploy/pilot.sh "$pilot" validate || exit 1
+done
+```
+
+Validation renders Helm and asks the Kubernetes API for a server dry run. After environment approval use install in place of validate for each pilot. All profiles force test billing, disable EDI delivery, polling and payer dispatch, and reject a production overlay. Use approved test fixtures. These deployments do not submit payer certification tests. For an authorized partner test use its separately controlled test environment. Keep each approved production route in a separate production deployment using deploy/release.sh and the production profile. The current full RCM production check still requires payer and settlement evidence even when the health-plan pilot is analytics-only.
