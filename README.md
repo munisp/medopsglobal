@@ -1,6 +1,8 @@
 # MedOps Global
 
-**Version 0.4.0 • staging candidate**
+**Staging candidate • X12 exchange**
+
+See [X12 configuration and limitations](docs/X12.md) before enabling any exchange route.
 
 See [the current release guide](docs/RELEASE.md) for Dapr, Kafka, the separate ledger worker, reviewed remittance allocation, payer integration and all acceptance requirements. Synthetic staging only. The 0.2 guide is historical.
 

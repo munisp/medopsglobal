@@ -3,6 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
+import exchange
 import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
 
@@ -55,6 +56,7 @@ with db() as q:
     )
     integrations.init(q)
     stream.init(q)
+    exchange.init(q)
 
 
 @app.before_request
@@ -92,6 +94,7 @@ def identity():
 
 
 access.install(app, db, issuer)
+exchange.install(app, db, lambda: identity(), billing, issuer)
 ops.install(app, lambda: identity(), db)
 billing.install(app, db, lambda: identity(), dsn)
 agents.install(app, db, identity)
@@ -251,6 +254,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                                 )
                             payer.update(row, p, dt.datetime.now(dt.timezone.utc))
                     else:
+                        if issuer and action == "remit":
+                            p = exchange.remit(q, tenant, actor, p.get("id"))
                         d.apply(s, action, p, today())
                     if action == "remit":
                         s["importer"] = actor
@@ -349,6 +354,8 @@ def api():
                     if not billing.valid(q, tenant):
                         abort(app.response_class("Payment required", status=402))
             if data["action"] in ("dispatch", "inquiry") and not issuer:
+                abort(403)
+            if issuer and data["action"] == "remit" and "edi_operator" not in roles:
                 abort(403)
             if data["action"] == "connector":
                 if "admin" not in roles:
@@ -452,6 +459,7 @@ def sweep():
     for (tenant,) in tenants:
         change(tenant, "scheduler", "tick", {})
     if issuer:
+        exchange.work(db)
         payer.work(db, change, True)
     agents.work(db, 5)
     ops.drain(db)

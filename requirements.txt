@@ -5,3 +5,4 @@ PyJWT[crypto]>=2.10,<3
 stripe==17.1.0
 Authlib==1.9.11
 requests==2.34.2
+pyx12==4.1.0
