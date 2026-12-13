@@ -26,8 +26,35 @@ with sync_playwright() as p:
                 time.sleep(1)
                 page = b.new_page(viewport=dict(width=width, height=900))
                 page.set_default_timeout(3000)
+                errors = []
+                page.on("pageerror", lambda err: errors.append(str(err)))
                 page.goto("http://127.0.0.1:" + str(port))
                 page.wait_for_selector(".row")
+
+                assert page.evaluate("document.body.scrollWidth<=innerWidth")
+                page.click('.barItem[data-value="Summit Health"]')
+                assert page.locator("#rows .row").count() == 1
+                page.click("#clear")
+                page.select_option("#dimension", "owner")
+                page.click('[data-field="owner"][data-value="Ari"]')
+                assert page.locator("#rows .row").count() == 2
+                page.click("#clear")
+                for perspective in [
+                    "Finance",
+                    "Clinical",
+                    "Quality",
+                    "Operations",
+                    "Revenue",
+                ]:
+                    page.select_option("#perspective", perspective)
+                    assert page.locator("#stats button").count() == 4
+                    assert page.evaluate("document.body.scrollWidth<=innerWidth")
+                page.keyboard.press("Control+k")
+                page.fill("#query", "PT-100")
+                page.keyboard.press("Enter")
+                assert page.locator("#panel h2").inner_text() == "PT-100"
+                assert page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+                assert page.evaluate("caches.keys()") == []
 
                 def act(k, *values):
                     page.locator(
@@ -76,14 +103,22 @@ with sync_playwright() as p:
                 act("file", "received")
                 act("payment", "4200", "P1")
                 assert "Closed" in page.locator("#rows").inner_text()
+                if width < 961:
+                    page.click("#more")
                 page.click("#jobs")
                 page.wait_for_selector("text=Agent queue")
+                if width < 961:
+                    page.click("#more")
                 page.click("#servicesBtn")
                 page.wait_for_selector("text=No outbound integration enabled")
+                if width < 961:
+                    page.click("#more")
                 page.click("#plans")
                 page.wait_for_selector("text=payment processor disconnected")
 
                 def tab(name):
+                    if width < 961:
+                        page.click("#more")
                     page.click('[data-tab="' + name + '"]')
 
                 tab("Audit")
@@ -214,6 +249,12 @@ with sync_playwright() as p:
                 page.wait_for_selector("text=Dispatch paused")
                 act("dispatch_control", "Resume", "TEST-2")
                 page.wait_for_selector("text=Dispatch permitted")
+                assert not errors, errors
+                page.context.set_offline(True)
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_selector("text=You are offline")
+                assert "PT-100" not in page.content()
+                page.context.set_offline(False)
                 print(width, "PASS", flush=True)
                 page.close()
             finally:

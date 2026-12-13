@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Dashboards, PWA and native app](docs/WORKSPACE.md) · [Desktop preview](docs/Overview.png) · [Phone preview](docs/Phone.png)
+
 [CMS encounter files, MY 2026 reporting and receipt reconciliation](docs/REGULATORY.md)
 
 [Risk and Quality end-to-end walkthrough](docs/RISK-QUALITY.md)

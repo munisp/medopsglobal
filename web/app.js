@@ -10,10 +10,12 @@ function download(name,data){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 async function sync(fields){
+ if(fields&&!navigator.onLine)throw Error('Offline. Reconnect and review before saving.')
  let headers={'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()}
  if(token)headers.Authorization='Bearer '+token
  let res=await fetch('/api',{headers,method:fields?'POST':'GET',body:fields?JSON.stringify({rev:state.rev,action,fields}):undefined})
  if(res.status===401&&!fields){location.assign('/login');return}
+ if(res.status===409)throw Error('The workspace changed. Refresh, review the latest data and try again.')
  if(res.status===402)throw Error('An active subscription is required. Open Billing.');if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'Request failed • '+res.status)
  state=await res.json()
  if(fields&&action==='rq_export'&&state.suite?.export){
@@ -21,19 +23,23 @@ async function sync(fields){
    download('MedOps-'+result.report.product+'-'+result.approval.digest.slice(0,12)+'.json',JSON.stringify(result,null,2))
    delete state.suite.export
  }
+ window.dashboard?.update()
  if(window.productsView)window.productsView()
- $('mode').textContent=state.demo?'Sandbox  /  Synthetic records only':'Workspace';$('logout').hidden=state.demo
+ $('mode').textContent=state.demo?'Sandbox':'Workspace';$('logout').hidden=state.demo
  if(state.demo===false)$('top').innerHTML=buttons(cfg.top)
- $('stats').innerHTML=state.metrics.map(([k,v])=>'<article>'+esc(k)+'<strong>'+esc(v)+'</strong></article>').join('')
+ if(!window.dashboard)$('stats').innerHTML=state.metrics.map(([k,v])=>'<article>'+esc(k)+'<strong>'+esc(v)+'</strong></article>').join('')
+ const before=$('filter').value
  $('filter').innerHTML=['All statuses',...new Set(state.rows.map(r=>r.status))].map(s=>'<option>'+esc(s)+'</option>').join('')
+ if([...$('filter').options].some(o=>o.value===before))$('filter').value=before
  render()
 }
 function render(){
  let rows=state.rows.filter(r=>(!$('filter').selectedIndex||r.status===$('filter').value)&&[r.title,r.subtitle,r.meta,r.status].join(' ').toLowerCase().includes($('search').value.toLowerCase()))
+ if(window.dashboard)rows=dashboard.refine(rows)
  let r=rows.find(x=>x.id===selected)||rows[0]
  selected=r?.id
  $('count').textContent=cfg.list+'  /  '+rows.length
- $('rows').innerHTML=rows.map(x=>'<button class="row '+(x.id===selected?'active':'')+'" data-id="'+x.id+'"><span>'+esc(x.title)+'<em>'+esc(x.subtitle)+'</em></span><mark class="'+(x.urgent?'hot':'')+'">'+esc(x.status)+'</mark><span>'+esc(x.value)+'<em>'+esc(x.meta)+'</em></span></button>').join('')||'<p class="empty">No records match.</p>'
+ $('rows').innerHTML=rows.map(x=>'<button class="row '+(x.id===selected?'active':'')+'" aria-pressed="'+(x.id===selected)+'" data-id="'+esc(x.id)+'"><span>'+esc(x.title)+'<em>'+esc(x.subtitle)+'</em></span><mark class="'+(x.urgent?'hot':'')+'">'+esc(x.status)+'</mark><span>'+esc(x.value)+'<em>'+esc(x.meta)+'</em></span></button>').join('')||'<p class="empty">No matching claims. Clear the filters or add a claim.</p>'
  $('panel').innerHTML=r?'<label>'+esc(r.status)+'</label><h2>'+esc(r.title)+'</h2><pre>'+esc(r.detail)+'</pre><div class="actions">'+buttons(r.actions)+'</div><details open><summary>'+cfg.report+'</summary><pre>'+esc(r.report)+'</pre><button id="save">Download worksheet</button></details>':'Select or add a record.'
  if(state.remittance?.length)$('panel').innerHTML+='<details open><summary>Latest remittance review</summary><pre>'+esc(state.remittance.map(m=>m.claim+' • USD '+(m.paid_cents/100).toFixed(2)+' • '+m.review).join('\n'))+'</pre></details>'
  if(state.directory)$('panel').innerHTML+='<details><summary>Profile & library</summary><pre>'+esc(state.profile)+'\n'+esc(state.directory.map(x=>[x.name,x.skills,x.proof].join(' • ')).join('\n'))+'</pre></details>'
@@ -50,20 +56,20 @@ function show(k){
  form.querySelector('p').textContent='';modal.showModal()
 }
 form.onsubmit=async e=>{
- e.preventDefault();if(busy)return;busy=true
- try{await sync({id:cfg.top.includes(action)&&action!=="connector"?"":selected,...Object.fromEntries(new FormData(form))});modal.close()}catch(e){form.querySelector('p').textContent=e.message}finally{busy=false}
+ e.preventDefault();if(busy)return;busy=true;form.querySelector('.primary').disabled=true
+ try{await sync({id:cfg.top.includes(action)&&action!=="connector"?"":selected,...Object.fromEntries(new FormData(form))});modal.close();window.dashboard?.notice('Changes saved')}catch(e){form.querySelector('p').textContent=e.message}finally{busy=false;form.querySelector('.primary').disabled=false}
 }
 $('cancel').onclick=()=>modal.close()
 document.onclick=e=>{
  let b=e.target.closest('button');if(!b)return
- if(b.dataset.id){selected=b.dataset.id;render();if(innerWidth<900)$('panel').scrollIntoView()}
+ if(b.dataset.id){selected=b.dataset.id;render();$('panel').scrollIntoView({block:'nearest'})}
  if(b.dataset.act)show(b.dataset.act)
 }
 $('home').onclick=()=>location.reload()
 $('events').onclick=()=>{$('panel').innerHTML='<h2>Activity</h2>'+state.history.map(e=>'<pre>'+esc([e.at,e.actor,e.action,e.ref].join(' • '))+'</pre>').join('');$('panel').scrollIntoView()}
 $('export').onclick=()=>download(cfg.brand+'.json',JSON.stringify(state,null,2))
 $('search').oninput=$('filter').onchange=render
-sync().catch(e=>$('mode').textContent=e.message)
+window.addEventListener('DOMContentLoaded',()=>sync().catch(e=>{$('mode').textContent='Unavailable';window.dashboard?.notice(e.message)}))
 
 async function call(path,data){
  const res=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
@@ -73,7 +79,7 @@ async function call(path,data){
 }
 function showPanel(html){
  $('panel').innerHTML=html
- if(innerWidth<900)$('panel').scrollIntoView()
+ $('panel').scrollIntoView({block:'nearest'})
 }
 async function inbox(data){
  try{

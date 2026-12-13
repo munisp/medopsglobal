@@ -1,5 +1,5 @@
 ;(()=>{
-let tab='Claims',rqFilter='All'
+let tab='Overview',rqFilter='All'
 const proc=['payer|Payer or plan key','procedure|Procedure identifier'], units='units|Units|number', dates=['start|Effective from|date','end|Effective through|date'], checks=['eligibility|Eligibility|Verified/Inactive/Unknown','records|Documentation|Complete/Missing'], verify='check|Independent evidence review|Verified/'
 const specialty='specialty|Specialty|Physical therapy/Rehabilitation/Sports medicine/Orthopedics'
 for(const key of ['new','connector','fhir']) cfg.forms[key].push(specialty)
@@ -94,8 +94,7 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
- $('worklist').hidden=tab!=='Claims';$('workspace').hidden=tab==='Claims'
+ dashboard.layout(tab,['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
  const s=state.suite
  const practice=s.practice
  if(practice.brand){
@@ -162,6 +161,7 @@ const view=window.productsView=()=>{
        if(v.calculation)html+=more('Member scores · units of 0.0001 RAF',v.score_rows)
        html+=more('Separate scenarios · never sum estimates',v.scenarios.map(x=>x.model+' · mean RAF '+x.mean_raf+' · '+usd(x.opportunity_cents)).join('\n'))
      }else{
+       html+=dashboard.measures(v.current)
        for(const [i,q] of v.current.entries()){
          const a=v.baseline[i]
          html+=row(q.provider+' · '+q.measure,a.met+' → '+q.met+' met of '+q.eligible+' eligible · '+q.excluded+' excluded · '+q.gaps+' gaps','',q.bps==null?'No denominator':q.bps/100+'%')
@@ -294,14 +294,18 @@ const view=window.productsView=()=>{
  }
  $('workspace').innerHTML=html
 }
-$('products').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;view()}}
+window.switchPage=name=>{
+ if(!dashboard.pages.includes(name))return
+ tab=name;view();render();dashboard.close();window.scrollTo(0,0);$('content').focus({preventScroll:true})
+}
+$('products').onclick=e=>{const t=e.target.closest('[data-tab]');if(t)switchPage(t.dataset.tab)}
 let sampleDisc='PT'
 $('workspace').addEventListener('change',e=>{if(e.target.id==='rqFilter'){rqFilter=e.target.value;view()}if(e.target.id==='iqModel'){model=e.target.value;view()}if(e.target.id==='sampleDisc')sampleDisc=e.target.value})
 $('workspace').onclick=async e=>{
  let {op,key}=e.target.dataset
  if(!op)return
- if(op==='navigate'){tab=key;view();return}
- if(op==='open'){tab='Claims';selected=key;$('filter').selectedIndex=0;$('search').value='';render();view();return}
+ if(op==='navigate'){switchPage(key);return}
+ if(op==='open'){dashboard.open(key);return}
  if(['example','metrics','fees'].includes(op)){
  const data=op==='example'?[{name:'LINE-001',specialty:'Physical therapy',payer:'Sample Plan',procedure:'TEST1',service:'2026-01-01',units:'2',paid:'110',responsibility:'20',other:'0',balance:'0'}]:op==='metrics'?state.suite.benchmarks:state.suite.claims.flatMap(c=>c.entries.map(x=>({...x,claim:c.name})))
  download('MedOps-'+op+'.json',JSON.stringify(data,null,2));return
@@ -394,6 +398,6 @@ $('workspace').onclick=async e=>{
   $('inputs').prepend(file)
  }
 }
-document.querySelector('nav').addEventListener('click',()=>{tab='Claims';view()},true)
+document.querySelector('nav').addEventListener('click',()=>{switchPage('Claims');requestAnimationFrame(()=>$('panel').scrollIntoView({block:'start'}))},true)
 view()
 })()

@@ -1,6 +1,124 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workspace</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><b><i>✳</i> <span id="brand"></span></b><nav><button id="home">Operations</button><button id="events">Activity</button><button id="export">Export</button><button id="jobs">Agents</button><button id="servicesBtn">Integrations</button><button id="ediBtn" hidden>X12</button><button id="plans">Billing</button><button id="logout" hidden>Sign out</button></nav><small id="mode">Connecting</small></header>
-<main><div id="products"></div><section id="workspace" hidden></section><div id="worklist"><section class="intro"><div><label id="label"></label><h1 id="title"></h1><p id="sub"></p></div><div id="top"></div></section>
-<section id="stats"></section><section class="bar"><strong id="count"></strong><input type="search" id="search" placeholder="Search records" aria-label="Search"><select id="filter" aria-label="Status filter"></select></section><div class="grid"><div id="rows"></div><aside id="panel"></aside></div></div></main>
-<dialog><form><h2></h2><div id="inputs"></div><p role="alert"></p><button type="button" id="cancel">Cancel</button> <button class="primary">Save</button></form></dialog>
-<script src="/config.js"></script><script src="/app.js"></script><script src="/exchange.js"></script><script src="/suite.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#102843" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>MedOps Global</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/workspace.css" />
+  </head>
+  <body>
+    <a class="jump" href="#content">Skip to content</a>
+    <div id="rail" role="complementary" aria-label="Workspace menu">
+      <b
+        ><img src="/mark.svg" width="34" height="34" alt="" /><span id="brand"
+          >MedOps Global</span
+        ></b
+      >
+      <div id="products" role="navigation" aria-label="Workspaces"></div>
+      <nav aria-label="Administration">
+        <button id="events">Activity</button><button id="jobs">Agents</button
+        ><button id="servicesBtn">Integrations</button
+        ><button id="ediBtn" hidden>X12</button
+        ><button id="plans">Billing</button><button id="export">Export</button
+        ><button id="logout" hidden>Sign out</button>
+      </nav>
+    </div>
+    <button id="shade" aria-label="Close menu" hidden></button>
+    <header>
+      <button
+        id="menu"
+        aria-expanded="false"
+        aria-controls="rail"
+        aria-label="Menu"
+      >
+        ☰
+      </button>
+      <button id="home">Workspace</button><span class="sep">/</span
+      ><strong id="location">Overview</strong>
+      <button id="quick" aria-label="Quick search Ctrl K">
+        Find anything <kbd>⌘ K</kbd>
+      </button>
+      <small id="mode" role="status">Connecting</small
+      ><button id="install" hidden>Install app</button>
+      <button id="refresh" aria-label="Refresh data" title="Refresh data">
+        ↻
+      </button>
+    </header>
+    <main id="content" tabindex="-1">
+      <div id="notice" role="status" hidden></div>
+      <section id="workspace" hidden></section>
+      <div id="worklist">
+        <section class="intro">
+          <div>
+            <label id="label"></label>
+            <h1 id="title"></h1>
+            <p id="sub"></p>
+          </div>
+          <div id="tools">
+            <select id="perspective" aria-label="Dashboard view"></select>
+            <div id="top"></div>
+          </div>
+        </section>
+        <section id="stats" aria-label="Key measures"></section>
+        <section id="insights" aria-label="Analytics"></section>
+        <section class="bar">
+          <strong id="count" aria-live="polite"></strong
+          ><button id="clear" hidden></button>
+          <input
+            type="search"
+            id="search"
+            placeholder="Search claims"
+            aria-label="Search"
+          /><select id="filter" aria-label="Status filter"></select>
+          <select id="order" aria-label="Sort by">
+            <option>Priority</option>
+            <option>Earliest due</option>
+            <option>Highest balance</option>
+          </select>
+        </section>
+        <div class="grid">
+          <div id="rows"></div>
+          <aside id="panel" tabindex="-1" aria-label="Details"></aside>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <button data-page="Overview">Overview</button
+      ><button data-page="Claims">Claims</button
+      ><button id="find">Search</button><button id="more">More</button>
+    </footer>
+    <dialog aria-labelledby="formtitle">
+      <form>
+        <h2 id="formtitle"></h2>
+        <div id="inputs"></div>
+        <p role="alert"></p>
+        <button type="button" id="cancel">Cancel</button>
+        <button class="primary">Save</button>
+      </form>
+    </dialog>
+    <dialog id="palette" aria-label="Quick search">
+      <button id="dismiss">Close</button>
+      <h2>Quick search</h2>
+      <input
+        type="search"
+        id="query"
+        placeholder="Workspace, claim, payer or owner"
+        aria-label="Quick search"
+      />
+      <div id="matches"></div>
+    </dialog>
+    <script src="/config.js"></script>
+    <script src="/app.js"></script>
+    <script src="/exchange.js"></script>
+    <script src="/dashboard.js"></script>
+    <script src="/suite.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "MedOps Global",
+    "slug": "medops-companion",
+    "scheme": "medopsglobal",
+    "version": "1.0.0",
+    "icon": "./icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.medopsglobal.companion"
+    },
+    "android": {
+      "package": "com.medopsglobal.companion",
+      "allowBackup": false
+    },
+    "plugins": ["expo-web-browser"]
+  }
+}

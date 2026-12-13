@@ -562,6 +562,7 @@ def dashboard(s, t, tenant):
                 name=r["name"],
                 specialty=r.get("specialty", "Unclassified"),
                 payer=r["payer"],
+                reason=r["reason"],
                 manual_review=not r.get("visit") and r["state"] == "Review",
                 status=r["state"],
                 open=r["amount"] - r["paid"],

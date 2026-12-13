@@ -7,3 +7,9 @@ gateway
 .env*
 *.pem
 .DS_Store
+
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/android/
+mobile/ios/

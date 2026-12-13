@@ -701,7 +701,13 @@ def api():
             view["suite"]["practice"] = {
                 k: v for k, v in practice.items() if k in ("brand", "color")
             }
-        return jsonify(**view, rev=n, history=s.get("history", []), demo=not issuer)
+        return jsonify(
+            **view,
+            rev=n,
+            history=s.get("history", []),
+            demo=not issuer,
+            read_only=not bool(set(roles) & {"admin", "operator"}),
+        )
     except (
         KeyError,
         IndexError,
@@ -733,6 +739,54 @@ def display(s, tenant=None):
     with db() as q:
         out["suite"]["supervisor"] = autonomy.status(q, tenant, s, str(today()))
     return out
+
+
+@app.get("/mobile/overview")
+def mobile_overview():
+    """Tenant aggregates only. No per-claim data or drill-through payloads."""
+    from collections import Counter
+
+    tenant, actor, roles = identity()
+    enabled = billing.PRODUCTS
+    if issuer and os.getenv("REQUIRE_PAYMENT", "1") == "1":
+        with db() as q:
+            enabled = billing.products(q, tenant)
+    if "Revenue" not in enabled:
+        abort(403)
+    s, revision = change(tenant, actor)
+    day = today()
+    active = [r for r in s["items"] if r["state"] != "Closed"]
+    balances = Counter()
+    statuses = Counter()
+    for r in active:
+        balances[r["reason"]] += r["amount"] - r["paid"]
+        statuses[r["state"]] += 1
+    result = dict(
+        demo=not issuer,
+        revision=revision,
+        day=str(day),
+        metrics=d.view(s, day, False)["metrics"],
+        reasons=balances.most_common(),
+        statuses=statuses.most_common(),
+    )
+    if "admin" in roles and "Quality" in enabled and "Risk" in enabled:
+        reports = pathways.dashboard(s, tenant, day, bool(issuer))
+        result["reviews"] = {}
+        for area in ("Risk", "Quality"):
+            tasks = [
+                t
+                for report in reports
+                if report["product"] == area
+                for t in report["tasks"]
+            ]
+            result["reviews"][area] = dict(
+                total=len(tasks),
+                reviewed=sum(t["state"] == "Reviewed" for t in tasks),
+                overdue=sum(bool(t.get("overdue")) for t in tasks),
+            )
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.get("/integration-status")
