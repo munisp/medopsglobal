@@ -96,6 +96,11 @@ def apply(s, a, p, t):
             dict(p, name=text(e, "id"), payer=text(e["insurer"], "display")),
             t,
         )
+        provider = e.get("provider")
+        if isinstance(provider, dict) and provider.get("reference"):
+            from cms_v28 import digest
+
+            s["items"][-1]["provider"] = digest(text(provider, "reference"))
         s["items"][-1]["notes"].append(
             "EOB source " + e["id"] + " • amount and deadline entered by analyst"
         )
@@ -155,6 +160,8 @@ def apply(s, a, p, t):
 
             data, line = allocate(s, r, p)
             apply(s, "payment", data, t)
+            if line.get("allocation_group"):
+                r["postings"][-1]["trace"] = line["allocation_group"]
             line["review"] = "recorded"
             return
         elif a == "reverse":

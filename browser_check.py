@@ -362,6 +362,8 @@ with sync_playwright() as p:
                 page.fill("#cmSim input[name=staff]", "8")
                 page.click("#cmSim .primary")
                 page.wait_for_selector("#cmForecast svg")
+                page.click("#cmCohort button")
+                page.wait_for_selector("#cmTimeline dl")
                 page.fill("#cmAsk input", "How is workload?")
                 page.click("#cmAsk button")
                 page.wait_for_selector('[data-name="Workforce"][open]')

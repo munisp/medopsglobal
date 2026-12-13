@@ -8,7 +8,9 @@ from common import require, text
 from cms_v28 import digest
 import analytic_lab as lab, command_agents as agents, readiness_ai, model_router
 
-ENGINE = "command-1"
+import iq_outcomes
+
+ENGINE = "command-2"
 
 
 def init(q):
@@ -42,8 +44,13 @@ def settings(tenant, day, live):
     if not live:
         return fixture()
     try:
-        return readiness_ai.signed("command-inputs", tenant, day)
-    except ValueError:
+        settings = readiness_ai.signed("command-inputs", tenant, day)
+        if not isinstance(settings, dict) or settings.get("synthetic") is not False:
+            return {}
+        if settings.get("calibration", {}).get("model") != digest(settings.get("twin")):
+            settings.pop("calibration", None)
+        return settings
+    except (TypeError, ValueError, AttributeError):
         return {}
 
 
@@ -88,6 +95,9 @@ def refresh(db, change, tenant, actor, day, enabled, live, config):
         agents=reports,
         twin=twin,
         fleet=config.get("fleet"),
+        cohort=(
+            config.get("trajectory", {}).get("initial") if "Risk" in enabled else None
+        ),
     )
     with db() as q:
         # A newly committed revision must never be overwritten by a slow computation.
@@ -228,8 +238,9 @@ def scenario(config, p):
     base = config["twin"]
     require(set(p["changes"]) <= set(base))
     trial = {**base, **p["changes"]}
-    current = lab.cashflow(base)
-    future = lab.cashflow(trial)
+    calibration = config.get("calibration")
+    current = iq_outcomes.adjust(lab.cashflow(base), calibration)
+    future = iq_outcomes.adjust(lab.cashflow(trial), calibration)
     cost = agents.margins(config.get("contracts", []), p.get("rate", 0))
     return dict(
         baseline=current,
@@ -318,7 +329,22 @@ def install(app, db, identity, change, products, day, live):
                 )
             if op == "ask":
                 return jsonify(query(text(p, "question", 240), snap["agents"]))
-            if op == "simulate":
+            if op == "project":
+                if "Risk" not in enabled:
+                    abort(403)
+                cohort = config["trajectory"]
+                result = dict(
+                    timeline=iq_outcomes.project(
+                        cohort["model"], cohort["initial"], p["steps"]
+                    )
+                )
+                key = "cohort/" + digest([actor, p])
+                audit = dict(
+                    steps=p["steps"],
+                    model=digest(cohort["model"]),
+                    output=digest(result),
+                )
+            elif op == "simulate":
                 result = scenario(dict(config, twin=snap["twin"]), p)
                 key = "twin/" + digest([actor, p])
                 audit = dict(

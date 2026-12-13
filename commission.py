@@ -331,7 +331,9 @@ def check(folder, online):
     except (KeyError, TypeError, ValueError, OSError):
         errors.append("Acceptance manifest unavailable")
     if e.get("MEDOPS_FULL_EXPERIENCE") == "enabled":
-        import readiness_ai
+        import readiness_ai, analytics_acceptance
+
+        errors.extend(analytics_acceptance.check(e.get("AUTOMATION_TENANT", ""), now))
 
         errors.extend(
             "Missing release evidence for " + gate

@@ -74,7 +74,13 @@ def compare(s, raw):
             status = "exceeds disputed balance"
         elif eligible:
             token = hashlib.sha256(json.dumps([*trn[0][2:4], ref]).encode()).hexdigest()
-            item.update(receipt="835-" + token, trace=trn[0][2])
+            item.update(
+                receipt="835-" + token,
+                trace=trn[0][2],
+                allocation_group=hashlib.sha256(
+                    json.dumps(trn[0][2:4]).encode()
+                ).hexdigest(),
+            )
             status = (
                 "already recorded"
                 if item["receipt"] in r["receipts"]

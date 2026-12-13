@@ -1,5 +1,7 @@
 # MedOps IQ advanced analytics
 
+[Outcome preparation, masked federation and production evidence](ANALYTICS-QUALIFICATION.md) supersedes the original live input instructions below.
+
 This release is a pilot candidate. An administrator with Revenue access can open **Command**, select an agent, review the underlying measures, compare two operating scenarios and record an internal decision. Risk and Integrity data appear only for subscribed workspaces. In the local demo, first import the synthetic cohort from Risk to include population evidence.
 
 ## Operating the application
@@ -27,13 +29,13 @@ Analytical views retain the latest result. Analytical audit stores a digest for 
 | P0 9 | Validation | Separate training, calibration and holdout cohorts, a temporal batch holdout and standalone payment evaluation. Independent external validation remains open. |
 | P0 10 | Payment integrity | Rank possible payment conflicts using a versioned five-coefficient logistic model with review thresholds. |
 | P1 11 | Intervention analysis | Difference in differences, approximate 95% interval and placebo pretrend check. Interpret only with comparable independent groups and defensible parallel trends. |
-| P1 12 | Healthcare digital twin | Simulate operations and cash from workspace backlog and supplied assumptions. No individual clinical trajectory is inferred. |
+| P1 12 | Healthcare digital twin | Simulate operations and cash from workspace backlog and supplied assumptions. The separate cohort model projects aggregate transitions only. |
 | P1 13 | Geographic access | Match aggregate demand to capacity by straight-line distance and radius. Does not measure road travel time. |
 | P1 14 | Contract scenarios | Change payer rates by up to 50% in either direction and recompute expected collected margin. |
 | P1 15 | Benchmarking | Compare specialty collections against supplied peers. Suppress small live comparison groups. |
 | P1 16 | Conversational analytics | Route recognized terms to an agent through model consensus or deterministic fallback. Answers use computed summaries and actions. No arbitrary query execution. |
 | P1 17 | Driver analysis | Rank changes by payer, reason and specialty over consecutive 30-day periods. Verify volumes and possible confounding before attributing causes. |
-| P1 18 | Federated learning | Local gradient updates and sample-weighted aggregation across at least three distinct site labels. Operator-managed offline exchange. |
+| P1 18 | Federated learning | Local gradient updates and sample-weighted aggregation across at least three distinct site labels. Signed, masked updates use operator-managed exchange. |
 | P1 19 | Payment relationships | Link claims via shared payer and unreversed remittance references. Shared references can be legitimate. |
 | P1 20 | Executive oversight | Web dashboard with drill-down, review filters, scenario charts and run-specific dispositions. |
 
@@ -48,7 +50,7 @@ Use `python -c 'import analytic_lab,json; print(json.dumps(analytic_lab.demo(),i
 * twin uses integer staff, daily_capacity per person, inflow per day, backlog, denial_bps, appeal_bps, allowed and cost per case in cents, salary per person-day in cents and lag in days. Set use_workspace_backlog at the data root to true to count valid open cases. Otherwise supply backlog. Each run simulates 300 paths for 90 days with Poisson arrivals and binomial denials and appeals. Recovered claims take an additional 30 days. The 10th, 50th and 90th percentiles describe these assumptions. Compare actual receipts, queue age and staffing to forecast before relying on the output.
 * contracts uses volume, allowed and cost in cents and collection_bps. peers contains specialty, n, paid and billed. access contains radius in km, sites and cells as latitude, longitude and count triples. Supply coarse aggregate cells only. impact requires unit, boolean treated and earlier, before and after rates. fleet can hold the reviewed fleet.json aggregate.
 * For chart selection add a policy object to selection.json before preparing and signing the population packet. Example values are conflict_minimum 5, cost_cents 200000 and discovery_percent 65. The existing budget caps charts. Infeasible mandatory coverage fails preparation.
-* Run `python analytic_lab.py local input.json update.json` at each participating site. Supply site, base (initially five zeros) and rows with reason, amount, paid, optional proof and boolean confirmed. Use reviewed payment conflicts, amounts in cents and features available at prediction time. Run `python analytic_lab.py aggregate round.json model.json` with base and updates. Reuse the resulting weights as the next base. Validate on untouched outcomes using `python analytic_lab.py validate validation.json metrics.json` with weights and rows. Populate federation with the aggregate output, validation and a separate monitor report from recent labels. The live model requires both loss comparisons to beat their respective baselines. Validate cohort independence and label provenance before signing. Sites manage transport, authentication and consent externally. Aggregation alone provides neither secure aggregation nor differential privacy.
+* For synthetic experiments run `python analytic_lab.py local input.json update.json` at each participating site. Supply site, base (initially five zeros) and rows with reason, amount, paid, optional proof and boolean confirmed. Use reviewed payment conflicts, amounts in cents and features available at prediction time. Run `python analytic_lab.py aggregate round.json model.json` with base and updates. Reuse the resulting weights as the next base. Validate on untouched outcomes using `python analytic_lab.py validate validation.json metrics.json` with weights and rows. Populate federation with the aggregate output, validation and a separate monitor report from recent labels. The live model requires both loss comparisons to beat their respective baselines. Validate cohort independence and label provenance before signing. Sites manage transport, authentication and consent externally. Aggregation alone provides neither secure aggregation nor differential privacy.
 
 ## Reproducing the measurements
 

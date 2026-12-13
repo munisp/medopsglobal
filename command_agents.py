@@ -1,5 +1,6 @@
 """Autonomous, bounded analytics. Outputs create review work, never clinical or financial writes."""
 
+import iq_outcomes
 import datetime as dt, math
 from collections import Counter, defaultdict
 from statistics import median
@@ -107,7 +108,7 @@ def governance(c):
         )
         # Compare current independently adjudicated outcomes to the approved comparator.
         recent = model.get("monitor")
-        if c["live"] and not recent:
+        if c["live"] and (not recent or model.get("protocol") != "masked-v1"):
             valid = False
         if recent:
             valid = (
@@ -122,6 +123,9 @@ def governance(c):
         "Check drift, hold failed versions and verify labels",
         dict(
             population=routes,
+            comparison=(
+                c["config"].get("comparison", []) if "Risk" in c["products"] else []
+            ),
             payment_model=model["version"] if valid else "held",
             validation=model["validation"] if model else None,
         ),
@@ -137,6 +141,8 @@ def revenue(c):
     peers = []
     for p in c["config"].get("peers", []):
         group = [r for r in valid if r["specialty"] == p["specialty"]]
+        if c["live"] and p.get("organizations", 0) < 3:
+            continue
         if p["n"] < 11 or len(group) < 11 and c["live"]:
             continue
         if group and p["billed"] > 0:
@@ -222,7 +228,7 @@ def integrity(c):
     for r in c["valid"]:
         for p in r.get("postings", []):
             if not p.get("reversed") and p.get("ref"):
-                graph[digest([r["payer"], p["ref"]])].append(r)
+                graph[digest([r["payer"], p.get("trace") or p["ref"]])].append(r)
     groups = [
         dict(
             claims=sorted({x["name"] for x in rows}),
@@ -247,6 +253,7 @@ def integrity(c):
         dict(
             conflicts=conflicts,
             related=groups[:25],
+            payment_networks=iq_outcomes.networks(c["valid"]),
             prediction=scores,
             anomalies=flags[:15],
         ),
@@ -368,7 +375,11 @@ def executive(c):
     return finding(
         f"{len(flags)} workstreams need attention",
         "Prioritize unresolved data and integrity findings",
-        dict(review=flags, intervention=impact),
+        dict(
+            review=flags,
+            intervention=impact,
+            forecast_validation=c["config"].get("calibration"),
+        ),
         bool(flags),
     )
 

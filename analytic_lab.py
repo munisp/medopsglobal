@@ -292,7 +292,26 @@ def demo():
                 after=pre + rng.uniform(-0.06, 0.06) + 0.045 * (i % 2 == 0),
             )
         )
+    from iq_outcomes import transitions
+
+    rows = []
+    states = ["Stable", "Higher need"]
+    for split in ("train", "holdout"):
+        for i, state in enumerate(states):
+            for _ in range(200):
+                rows.append(
+                    dict(
+                        member=str(len(rows)),
+                        split=split,
+                        days=90,
+                        initial=state,
+                        next=states[int(rng.random() < (0.1, 0.8)[i])],
+                    )
+                )
     return dict(
+        trajectory=dict(
+            initial={"Stable": 450, "Higher need": 150}, model=transitions(rows)
+        ),
         impact=units,
         federation=fed,
         access=dict(

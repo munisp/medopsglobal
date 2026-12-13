@@ -108,7 +108,7 @@
             "</p>",
         )
         .join("") +
-      "<p>Rates apply to contract margins only. Cash projections start with zero opening cash and exclude pending receipts after day 90.</p>"
+      "<p>Historical offsets, when approved, apply only to day 90. Rates apply to contract margins only. Cash projections start with zero opening cash and exclude pending receipts after day 90.</p>"
     );
   }
   window.showCommand = async () => {
@@ -144,6 +144,11 @@
         '<section class="viz"><h2>Ask the analytics team</h2><form id="cmAsk" class="actions"><input aria-label="Analytical question" maxlength="240" required placeholder="Which denials are increasing?"><button>Ask</button></form><p role="status" id="cmAnswer"></p></section>' +
         '<section class="viz"><h2>Healthcare digital twin</h2>' +
         twin(data) +
+        (data.cohort
+          ? "<h3>Cohort progression</h3><p>Expected group sizes under fixed transition rates. For population planning only.</p>" +
+            metrics(data.cohort) +
+            '<form id="cmCohort" class="actions"><label>Periods <input type="number" min="1" max="12" value="4" required></label><button>Project cohort</button></form><div id="cmTimeline" aria-live="polite"></div>'
+          : "") +
         "</section>" +
         '<section class="viz"><h2>Agent findings</h2><p>Review, acknowledge or flag for escalation. Decisions are recorded internally. No claims or clinical records are changed.</p><label>Filter agents <select id="cmFilter"><option>All</option><option>Review</option><option>Monitor</option><option>Unavailable</option></select></label><div id="cmAgents"></div></section>' +
         (data.fleet
@@ -199,7 +204,13 @@
           button = e.submitter;
         button.disabled = true;
         try {
-          if (f.id === "cmSim") {
+          if (f.id === "cmCohort") {
+            const r = await post("project", {
+              steps: Number(f.querySelector("input").value),
+            });
+            if (container === $("cm"))
+              $("cmTimeline").innerHTML = metrics(r.timeline);
+          } else if (f.id === "cmSim") {
             const changes = Object.fromEntries(
               [...new FormData(f)].map(([k, v]) => [k, Number(v)]),
             );
