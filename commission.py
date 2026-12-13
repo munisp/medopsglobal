@@ -5,7 +5,7 @@ from pathlib import Path
 import requests
 import billing, domain, payer, integrations, preflight, readiness
 
-import edi_release, exchange
+import edi_release, exchange, enrollment
 
 GATES = (
     edi_release.GATES
@@ -312,6 +312,7 @@ def check(folder, online):
             runtime,
             mirror,
             partners,
+            enrollment.check_route,
         ]:
             try:
                 test()

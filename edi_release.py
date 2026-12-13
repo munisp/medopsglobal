@@ -54,6 +54,9 @@ def verify(pin, now=None):
         )
         check(e["EDI_VALIDATOR"].startswith("https://"))
         if e["EDI_PROVIDER"] == "stedi":
+            import enrollment
+
+            enrollment.configuration()
             check(
                 e["EDI_PARTNERSHIP"].strip()
                 and e["EDI_POLL"] == "1"

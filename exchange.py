@@ -79,6 +79,9 @@ def route():
                     "DOWNLOAD_HOSTS",
                     "POLL",
                     "BANK_PUBLIC",
+                    "BILLING_NPI",
+                    "STEDI_ID",
+                    "ENROLLMENT_IDS",
                 )
             ]
         )
@@ -164,6 +167,10 @@ def transmit(uid, kind, raw, pin):
     check(actual == kind)
     payer = os.environ["EDI_PAYER"]
     target = env("EDI_PROVIDER")
+    if target == "stedi" and env("EDI_USAGE") == "P":
+        import enrollment
+
+        enrollment.verify(kind, body)
     url = BASE + PATHS[kind] if target == "stedi" else os.environ["EDI_URL"]
     key = os.environ["EDI_KEY"]
     proof = post(

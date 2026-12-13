@@ -19,7 +19,7 @@ A specialty practice denial-recovery pilot for sports medicine, rehabilitation a
 
 ## Commercial pilot
 
-Start with two groups and one payer per group. Establish four weeks of baseline denial volume, staff minutes, days to first response, recovery dollars per eligible denial and appeal timeliness. Randomly assign eligible new cases to normal handling or assisted handling where permitted, with the same deadline safeguards. Reconcile actual payments at 60 and 90 days. Price a fixed pilot after measuring labor and contribution. A $1M monthly target would require 40 customers averaging $25,000 per month. No customer commitments or pricing validation are assumed.
+Start with one approved practice and payer, then expand within the [proposed three-practice, five-payer matrix](docs/pilot-routes.csv). Establish four weeks of baseline denial volume, staff minutes, days to first response, recovery dollars per eligible denial and appeal timeliness. Randomly assign eligible new cases to normal handling or assisted handling where permitted, with the same deadline safeguards. Reconcile actual payments at 60 and 90 days. Price a fixed pilot after measuring labor and contribution. A $1M monthly target would require 40 customers averaging $25,000 per month. No customer commitments or pricing validation are assumed.
 
 An approved partner gateway is required for eligibility and appeal messages. Direct production clearinghouse exchange, clinical decisions and automatic coding are excluded. Before real records, validate privacy obligations, customer and vendor agreements, hosting and offshore restrictions, access logging, data retention and incident response. Reference https://www.hhs.gov/hipaa/for-professionals/privacy/laws-regulations/index.html
 ## Quick start

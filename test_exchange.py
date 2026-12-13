@@ -341,6 +341,8 @@ class Exchange(unittest.TestCase):
             path.write_text(data)
             os.environ.update(
                 EDI_PARTNERSHIP="pilot",
+                EDI_STEDI_ID="TESTX",
+                EDI_BILLING_NPI="1234567893",
                 EDI_POLL="1",
                 EDI_DOWNLOAD_HOSTS="files.example.org",
                 EDI_START="2026-01-01T00:00:00Z",
