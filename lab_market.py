@@ -22,6 +22,9 @@ def simulate(p):
     interventions = np.random.default_rng(p["seed"] + 73)
     sums = np.zeros(21, dtype=np.int64)
     cells = np.zeros((600, 3), dtype=np.int64)
+    benefits = np.random.default_rng(p["seed"] + 105)
+    secondary = np.zeros((2, 2), dtype=np.int64)
+    control = np.zeros(3, dtype=np.int64)
     hist = np.zeros((2, 2400), dtype=np.int64)
     chain = hashlib.sha256()
     events = []
@@ -29,6 +32,8 @@ def simulate(p):
     for year in range(years):
         # Freeze training before generating the final year.
         if year == years - 1:
+            eligibility_model = (secondary[1] + 1) / (secondary[0] + 2) >= 0.5
+            eligibility_model &= secondary[0] > 0
             forecast = (hist[1] + 1) / (hist[0] + 2) >= 0.5
         for start in range(0, members, 50000):
             ids = np.arange(start, min(start + 50000, members), dtype=np.int32)
@@ -53,15 +58,45 @@ def simulate(p):
                 auth &= ~fixed
                 docs &= ~fixed
                 risk = group * 4 + auth * 2 + docs
-                # Adjudicator sees additional information unavailable to the predictor.
-                denied = draws[3] < np.where(
-                    auth | docs, 9720, p["surprise_bps"] + (payer % 5) * 2
-                )
+                # Separate pre-service eligibility event from the payer's private adjudication draw.
+                base = p["surprise_bps"] + (payer % 5) * 2
+                observed = None
+                if p["eligibility_pct"]:
+                    # Preserve marginal risk. A mismatch occurs on up to 25 per 10,000 visits.
+                    mismatch_bps = min(25, p["surprise_bps"])
+                    mismatch = (
+                        benefits.integers(10000, size=len(ids), dtype=np.int16)
+                        < mismatch_bps
+                    )
+                    observed = mismatch & (
+                        benefits.integers(100, size=len(ids), dtype=np.int16)
+                        < p["eligibility_pct"]
+                    )
+                    normal = (base * 10000 - mismatch_bps * 8000) / (
+                        10000 - mismatch_bps
+                    )
+                    base = np.where(mismatch, 8000, np.rint(normal))
+                denied = draws[3] < np.where(auth | docs, 9720, base)
                 if year < years - 1:
                     hist[0] += np.bincount(risk, minlength=2400)
                     hist[1] += np.bincount(risk[denied], minlength=2400)
+                    if observed is not None:
+                        clean = ~(auth | docs)
+                        secondary[0] += np.bincount(observed[clean], minlength=2)
+                        secondary[1] += np.bincount(
+                            observed[clean & denied], minlength=2
+                        )
                 else:
                     pred = forecast[risk]
+                    control += [
+                        (pred & denied).sum(),
+                        (pred & ~denied).sum(),
+                        (~pred & denied).sum(),
+                    ]
+                    if observed is not None:
+                        pred |= (~(auth | docs)) & eligibility_model[
+                            observed.astype(np.int8)
+                        ]
                     sums[6:9] += [
                         (pred & denied).sum(),
                         (pred & ~denied).sum(),
@@ -76,6 +111,9 @@ def simulate(p):
                 posted[errors] -= 1
                 reviewed = defect | denied | errors | fixed
                 low = ~(auth | docs | defect | fixed)
+                if observed is not None:
+                    reviewed |= observed
+                    low &= ~observed
                 auto = low & ~reviewed
                 # Batch dates are logical, including interruptions before corrective review.
                 due = 30 + (payer % 4) * 15
@@ -203,6 +241,13 @@ def simulate(p):
         ),
     )
     payer = dict(
+        comparison=dict(
+            tp=int(control[0]),
+            fp=int(control[1]),
+            fn=int(control[2]),
+            eligibility_pct=p["eligibility_pct"],
+            prior_year_counts=secondary.tolist(),
+        ),
         corrected=fixed,
         preventable=preventable,
         payments=payments,

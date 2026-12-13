@@ -376,6 +376,11 @@ with sync_playwright() as p:
                 page.click("#labForm button.primary")
                 page.wait_for_selector("#labCompare",timeout=15000)
                 assert page.locator("#labReport svg").count()==1
+                page.select_option("#labPreset","Eligibility screening")
+                page.click("#labForm button.primary")
+                page.locator("#labReport h2",has_text="Eligibility screening").first.wait_for(timeout=15000)
+                page.locator("#labReport summary",has_text="Longitudinal chart examples").click()
+                assert "Year summary" in page.locator("#labReport").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert not errors, errors
                 page.context.set_offline(True)

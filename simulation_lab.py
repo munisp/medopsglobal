@@ -9,7 +9,7 @@ from lab_config import parameters, PRESETS, FIELDS
 from lab_market import simulate, commercial
 import lab_engines as engines
 
-VERSION = "lab-1"
+VERSION = "lab-2"
 NAMES = [
     "Healthcare market",
     "Payers",
@@ -238,6 +238,11 @@ if __name__ == "__main__":
     cmd.add_argument("output", type=Path)
     cmd.add_argument("--preset", choices=list(PRESETS), default="Baseline")
     cmd.add_argument("--config", type=Path)
+    cmd.add_argument("--evidence", type=Path, help="Local aggregate reference JSON")
+    cmd.add_argument("--idss", type=Path, help="Approved MY 2026 IDSS archive")
+    cmd.add_argument(
+        "--payer-acceptance", type=Path, help="Authorized route and evidence folder"
+    )
     cmd.add_argument("--size", choices=["Preview", "Practice", "Enterprise"])
     cmd.add_argument(
         "--benchmark",
@@ -252,6 +257,11 @@ if __name__ == "__main__":
         p.update(json.loads(args.config.read_bytes()))
     if args.size:
         p["size"] = args.size
+    import lab_evidence
+
+    evidence = json.loads(args.evidence.read_bytes()) if args.evidence else None
+    if evidence and "sales" in evidence:
+        p.update(lab_evidence.sales(evidence["sales"])["calibrated"])
     p = parameters(p)
     runs = []
     if args.benchmark:
@@ -260,6 +270,18 @@ if __name__ == "__main__":
         for i in range(3):
             bench(5000, runs)
     result = run(p, runs)
+    if args.payer_acceptance:
+        import certification, datetime
+
+        records = certification.collect(
+            args.payer_acceptance, datetime.datetime.now(datetime.timezone.utc).date()
+        )
+        result["engines"]["Payers"]["verified_artifacts"] = {
+            k: len(v["artifacts"]) for k, v in records.items()
+        }
+    result = lab_evidence.attach(
+        result, evidence, args.idss.read_bytes() if args.idss else None
+    )
     with args.output.open("x") as f:
         json.dump(result, f, allow_nan=False, indent=2)
     print(json.dumps({x["name"]: x["status"] for x in result["checks"]}))

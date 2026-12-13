@@ -4,6 +4,7 @@ import datetime as dt, sqlite3, random, copy
 from collections import Counter
 from functools import lru_cache
 from cms_v28 import digest
+import lab_review
 import regulatory, x12, analytic_lab, command_agents, domain, pop_data, pop_engine
 from common import require
 
@@ -141,10 +142,26 @@ def clinical(p):
     eligible = [m for m in plan["members"] if m["observations"] > 0]
     met = sum(m["measures"]["SIM-Q"] == "Met" for m in eligible)
     require(met == sum(m["observations"] >= 3 for m in eligible))
+    priority = lab_review.score(selected, labels)
+    charts = {k: lab_review.timeline(k, ctx) for k, ctx in packet["context"].items()}
+    examples = [
+        dict(
+            member=q["member"],
+            target=q["target"],
+            priority=lab_review.prioritize(q),
+            events=charts[q["member"]],
+        )
+        for q in selected[:3]
+    ]
     plan.update(pi=dict(result=result), reviewer="synthetic")
     return plan, dict(
         members=len(labels),
         reviewed=len(findings),
+        priority=priority["priority"],
+        priority_correct=priority["priority_correct"],
+        deferred=len(selected) - priority["priority"],
+        chart_events=sum(map(len, charts.values())),
+        examples=examples,
         correct=sum(findings),
         route=result["guard"]["mode"],
         measure="SIM-Q",

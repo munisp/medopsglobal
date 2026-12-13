@@ -31,6 +31,13 @@ func main() {
 	analytics := httputil.NewSingleHostReverseProxy(u)
 	analytics.BufferPool = &responseBuffers{}
 	analytics.Transport = &http.Transport{MaxConnsPerHost: 96, MaxIdleConnsPerHost: 96, IdleConnTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second}
+	actions := analytics
+	if os.Getenv("IQ_ACTION_POOL") == "1" {
+		actionURL, _ := url.Parse("http://127.0.0.1:8098")
+		actions = httputil.NewSingleHostReverseProxy(actionURL)
+		actions.Transport = analytics.Transport.(*http.Transport).Clone()
+		actions.BufferPool = &responseBuffers{}
+	}
 	addr := os.Getenv("LISTEN")
 	if addr == "" {
 		addr = "127.0.0.1:8111"
@@ -49,6 +56,10 @@ func main() {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 3000000)
 		if r.URL.Path == "/command" {
+			if r.Method == http.MethodPost {
+				actions.ServeHTTP(w, r)
+				return
+			}
 			analytics.ServeHTTP(w, r)
 			return
 		}

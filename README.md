@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Simulation Lab validation and pilot requirements](docs/SIMULATION-VALIDATION.md) · [Screening and mixed-load results](docs/simulation-validation.json)
+
 [Simulation Lab walkthrough and limits](docs/SIMULATION-LAB.md) · [Synthetic acceptance results](docs/simulation-lab-results.json)
 
 [Implementation audit and release requirements](docs/ANALYTICS-QUALIFICATION.md)

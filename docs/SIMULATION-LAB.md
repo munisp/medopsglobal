@@ -1,5 +1,7 @@
 # MedOps IQ Simulation Lab
 
+See the [second validation run](SIMULATION-VALIDATION.md) for the Eligibility screening preset, clinical prioritization, aggregate inputs, multi-tenant trials and failover rehearsal.
+
 **Decision use** — Rehearse staffing, submission failures, review policies and subscription economics before an authorized pilot. Experiments are deterministic for a given seed and software version, except measured HTTP timings. All lab reports carry synthetic true and production_approved false. No part of the lab issues a production permit or submits claims.
 
 ## Run an experiment
@@ -25,7 +27,7 @@ PYTHONPATH=. python checks/lab_report.py baseline.json review.json report.json
 PYTHONPATH=. python checks/dispatch_drill.py
 ```
 
-The [published summary](simulation-lab-results.json) includes the two billion-row scenarios and smaller practice runs across all presets. Keep the full files locally to inspect the shard manifest. For a custom experiment, pass --config and a JSON file such as `{"seed":128,"price":3800,"leads":45,"win_bps":850,"churn_bps":250,"slots":5,"paths":10000,"months":36}`. Config values override the selected preset. Explicit --size overrides the config. The runner exits successfully on a completed experiment even when targets fail. Inspect checks for Pass, Fail and Untested. Release decisions use the separate [qualification process](ANALYTICS-QUALIFICATION.md).
+The [published summary](simulation-lab-results.json) includes the two billion-row scenarios and smaller practice runs across the original presets. Keep the full files locally to inspect the shard manifest. For a custom experiment, pass --config and a JSON file such as `{"seed":128,"price":3800,"leads":45,"win_bps":850,"churn_bps":250,"slots":5,"paths":10000,"months":36}`. Config values override the selected preset. Explicit --size overrides the config. The runner exits successfully on a completed experiment even when targets fail. Inspect checks for Pass, Fail and Untested. Release decisions use the separate [qualification process](ANALYTICS-QUALIFICATION.md).
 
 ## The ten engines
 

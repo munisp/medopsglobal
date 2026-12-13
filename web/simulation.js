@@ -4,6 +4,7 @@
     staff: "Practice staff",
     inflow: "Daily claims",
     lag: "Payment delay (days)",
+    eligibility_pct: "Eligibility signal coverage (%)",
     correction_pct: "Issues fixed before filing (%)",
     defect_bps: "File defects (bps)",
     surprise_bps: "Unexpected denials (bps)",
@@ -111,6 +112,7 @@
             "staff",
             "inflow",
             "lag",
+            "eligibility_pct",
             "correction_pct",
             "defect_bps",
             "surprise_bps",
@@ -230,6 +232,64 @@
               )
               .join(" · ")
           : "";
+        const clinical = e["Clinical review"],
+          control = e.Payers.comparison;
+        const assessment =
+          clinical.priority == null
+            ? ""
+            : '<section class="viz"><h2>Clinical review</h2><p>Simulated chart findings only. Every finding still needs a reviewer.</p><dl class="lab-stats">' +
+              card("Priority findings", clinical.priority) +
+              card(
+                "Matched labels",
+                clinical.priority_correct + " of " + clinical.priority,
+              ) +
+              card("Deferred for review", clinical.deferred) +
+              card("Chart events", clinical.chart_events) +
+              "</dl><details><summary>Longitudinal chart examples</summary>" +
+              clinical.examples
+                .map(
+                  (c) =>
+                    "<h3>" +
+                    esc(c.member) +
+                    " · " +
+                    esc(c.target) +
+                    "</h3>" +
+                    table(
+                      ["Date", "Source", "Record"],
+                      c.events.map((v) => [
+                        v.day,
+                        v.kind,
+                        v.recorded?.join(", ") ||
+                          [v.category, v.direction, v.ref]
+                            .filter(Boolean)
+                            .join(" · "),
+                      ]),
+                    ),
+                )
+                .join("") +
+              "</details></section>";
+        const comparison = control?.eligibility_pct
+          ? '<section class="viz"><h2>Eligibility screening</h2><p>Synthetic mismatch events are associated with higher denial risk. Both models use the same final-year claims.</p>' +
+            table(
+              [
+                "Model",
+                "True positives",
+                "False positives",
+                "Missed",
+                "Recall",
+              ],
+              [control, e.Payers].map((v, i) => [
+                i ? "With screening" : "Without screening",
+                v.tp,
+                v.fp,
+                v.fn,
+                v.tp + v.fn
+                  ? ((100 * v.tp) / (v.tp + v.fn)).toFixed(2) + "%"
+                  : "Unavailable",
+              ]),
+            ) +
+            "</section>"
+          : "";
         const failed = r.checks.filter((x) => x.status === "Fail");
         const pending = r.checks.filter((x) => x.status === "Untested").length;
         const other = older?.engines["Company operations"].monthly.at(-1);
@@ -326,7 +386,10 @@
               x.scope,
             ]),
           ) +
-          '</section><section class="viz"><h2>Market and agent findings</h2>' +
+          "</section>" +
+          comparison +
+          assessment +
+          '<section class="viz"><h2>Market and agent findings</h2>' +
           table(
             ["Segment", "Claims", "Denied", "Rejected"],
             m.specialties.map((s) => [s.name, s.claims, s.denied, s.rejected]),

@@ -8,6 +8,7 @@ FIELDS = dict(
     lag=(22, 0, 90),
     virtual_users=(5000, 5000, 20000),
     seed=(73, 1, 2147483647),
+    eligibility_pct=(0, 0, 100),
     correction_pct=(0, 0, 100),
     defect_bps=(120, 0, 10000),
     surprise_bps=(26, 0, 9000),
@@ -39,6 +40,7 @@ FIELDS = dict(
 PRESETS = {
     "Baseline": {},
     "Preflight review": dict(correction_pct=60),
+    "Eligibility screening": dict(correction_pct=60, eligibility_pct=100),
     "Payer disruption": dict(
         outage_days=41, defect_bps=500, posting_bps=15, surprise_bps=230
     ),
