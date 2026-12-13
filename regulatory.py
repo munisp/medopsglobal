@@ -151,6 +151,23 @@ def sync(path):
         os.close(fd)
 
 
+def receipt_stage(product, state, stage, result):
+    require(result in ("Accepted", "Rejected", "Partial"))
+    if product == "Risk":
+        allowed = {
+            "Handoff": {"TA1", "999"},
+            "TA1": {"999"},
+            "999": {"277CA"},
+            "277CA": {"MAO-002"},
+        }
+        final = "MAO-002"
+    else:
+        allowed = {"Handoff": {"IDSS import"}, "IDSS import": {"IDSS submission"}}
+        final = "IDSS submission"
+    require(stage in allowed.get(state, set()), "Unexpected acknowledgment stage")
+    return result if result != "Accepted" or stage == final else stage
+
+
 def response(row, packet, t, tenant):
     m = row["manifest"]
     a = verify(packet, "MEDOPS_RECEIPT_AUTHORITY")
@@ -168,25 +185,13 @@ def response(row, packet, t, tenant):
     stage = a["stage"]
     result = a["result"]
     require(result in ("Accepted", "Rejected", "Partial"))
-    if m["product"] == "Risk":
-        allowed = {
-            "Handoff": {"TA1", "999"},
-            "TA1": {"999"},
-            "999": {"277CA"},
-            "277CA": {"MAO-002"},
-        }
-        final = "MAO-002"
-    else:
-        allowed = {"Handoff": {"IDSS import"}, "IDSS import": {"IDSS submission"}}
-        final = "IDSS submission"
     state = row["state"]
     if state == "Approved":
         # A regulator acknowledgment can reconcile a pickup followed by DB rollback.
         artifact("journal", m["payload"])
         state = "Handoff"
-    require(stage in allowed.get(state, set()), "Unexpected acknowledgment stage")
     require(not any(e.get("evidence") == a["evidence"] for e in row["history"]))
-    row["state"] = result if result != "Accepted" or stage == final else stage
+    row["state"] = receipt_stage(m["product"], state, stage, result)
     return dict(
         recovered=prior["action"] == "reg_approve",
         received=str(day),

@@ -1,0 +1,2331 @@
+{
+  "synthetic": true,
+  "production_approved": false,
+  "baseline": {
+    "run": "19332a21b548ac9ac5b2475449a17ed118471a2aeca1d68bfecc71ca794b3545",
+    "inputs": {
+      "staff": 6,
+      "inflow": 110,
+      "lag": 22,
+      "virtual_users": 5000,
+      "seed": 73,
+      "correction_pct": 0,
+      "defect_bps": 120,
+      "surprise_bps": 26,
+      "posting_bps": 0,
+      "appeal_bps": 5400,
+      "outage_days": 0,
+      "support_pct": 100,
+      "core_down": 180,
+      "analytics_down": 900,
+      "backup_seconds": 120,
+      "restore_seconds": 900,
+      "paths": 10000,
+      "months": 36,
+      "capital": 1500000,
+      "customers": 5,
+      "price": 5000,
+      "leads": 60,
+      "win_bps": 1400,
+      "churn_bps": 180,
+      "slots": 10,
+      "fixed": 90000,
+      "accounts_per_staff": 12,
+      "salary": 9000,
+      "cloud": 250,
+      "inference": 75,
+      "cac": 8000,
+      "setup": 2500,
+      "size": "Enterprise"
+    },
+    "checks": [
+      {
+        "name": "First-pass clean claims",
+        "value": 98.7998408,
+        "target": "\u2265 98%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Preventable denials",
+        "value": 5.6135845,
+        "target": "\u2264 3%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Fail"
+      },
+      {
+        "name": "Payment posting accuracy",
+        "value": 100.0,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Financial reconciliation",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Duplicate postings",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Unauthorized submissions",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Loopback",
+        "status": "Pass"
+      },
+      {
+        "name": "Missed filing deadlines",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial precision",
+        "value": 97.18437573220801,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial recall",
+        "value": 95.21504249716358,
+        "target": "\u2265 95%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Unsupported coding changes",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Agent replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Dashboard p95",
+        "value": 1791.76,
+        "target": "< 2000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Prediction p95",
+        "value": 229.0,
+        "target": "< 500 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Event processing",
+        "value": 1018.7,
+        "target": "< 5000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Core availability",
+        "value": 99.99305555555556,
+        "target": "\u2265 99.99%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Analytics availability",
+        "value": 99.96527777777777,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery point",
+        "value": 120,
+        "target": "\u2264 300 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery time",
+        "value": 900,
+        "target": "\u2264 1800 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Audit traceability",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Batch coverage",
+        "status": "Pass"
+      },
+      {
+        "name": "Eligible workflow automation",
+        "value": 99.70011048023032,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      }
+    ],
+    "market": {
+      "members": 10000000,
+      "years": 10,
+      "claims": 1000000000,
+      "providers": 25000,
+      "organizations": 1000,
+      "payers": 100,
+      "medicare_plans": 50,
+      "medicaid_programs": 20,
+      "clearinghouses": 5,
+      "claim_chain": "3dc8529fe56abef014deee35d01f43c7514809fedf29e78fe1af4015450b91c7",
+      "specialties": [
+        {
+          "name": "Physical therapy",
+          "claims": 75000000,
+          "denied": 3934000,
+          "rejected": 899106
+        },
+        {
+          "name": "Rehabilitation",
+          "claims": 75000000,
+          "denied": 4074220,
+          "rejected": 900044
+        },
+        {
+          "name": "Sports medicine",
+          "claims": 75000000,
+          "denied": 4217633,
+          "rejected": 900543
+        },
+        {
+          "name": "Orthopedics",
+          "claims": 75000000,
+          "denied": 4359735,
+          "rejected": 899724
+        },
+        {
+          "name": "Medicare Advantage",
+          "claims": 500000000,
+          "denied": 30002010,
+          "rejected": 6002075
+        },
+        {
+          "name": "Medicaid",
+          "claims": 200000000,
+          "denied": 12374090,
+          "rejected": 2400100
+        }
+      ]
+    },
+    "payer": {
+      "corrected": 0,
+      "preventable": 56135845,
+      "payments": 972878543,
+      "denied": 58961688,
+      "successful_appeals": 31840231,
+      "authorization_flags": 32898787,
+      "documentation_flags": 25701583,
+      "rejected": 12001592,
+      "late": 0,
+      "reviewed": 70253765,
+      "eligible": 930938501,
+      "automated": 928146714,
+      "allowed_cents": 23746330693500,
+      "paid_cents": 23097824129400,
+      "posted_cents": 23097824129400,
+      "unpaid_cents": 648506564100,
+      "posting_errors": 0,
+      "validation_claims": 100000000,
+      "tp": 5616046,
+      "fp": 162708,
+      "fn": 282230
+    },
+    "workload": {
+      "simultaneous_burst": {
+        "workers": 64,
+        "service_ms": {
+          "dashboard": 4,
+          "predict": 15,
+          "write": 35
+        },
+        "p95_ms": 535,
+        "drained_ms": 592
+      },
+      "virtual_users": 5000,
+      "peak_second": 105,
+      "mix": {
+        "dashboard": 3986,
+        "predict": 751,
+        "write": 263
+      },
+      "trials": [
+        {
+          "environment": "loopback synthetic single tenant",
+          "event_ms": 1018.7,
+          "event_passed": true,
+          "predict50": {
+            "clients": 50,
+            "seconds": 0.235,
+            "errors": 0,
+            "p95_ms": 214.73,
+            "target_ms": 500,
+            "passed": true
+          },
+          "dashboard250": {
+            "clients": 250,
+            "seconds": 0.169,
+            "errors": 0,
+            "p95_ms": 109.8,
+            "target_ms": 2000,
+            "passed": true
+          },
+          "dashboard5000": {
+            "clients": 5000,
+            "seconds": 2.435,
+            "errors": 0,
+            "p95_ms": 1791.76,
+            "target_ms": 2000,
+            "passed": true
+          }
+        },
+        {
+          "environment": "loopback synthetic single tenant",
+          "event_ms": 979.0,
+          "event_passed": true,
+          "predict50": {
+            "clients": 50,
+            "seconds": 0.237,
+            "errors": 0,
+            "p95_ms": 229.0,
+            "target_ms": 500,
+            "passed": true
+          },
+          "dashboard250": {
+            "clients": 250,
+            "seconds": 0.095,
+            "errors": 0,
+            "p95_ms": 79.69,
+            "target_ms": 2000,
+            "passed": true
+          },
+          "dashboard5000": {
+            "clients": 5000,
+            "seconds": 2.043,
+            "errors": 0,
+            "p95_ms": 1711.7,
+            "target_ms": 2000,
+            "passed": true
+          }
+        },
+        {
+          "environment": "loopback synthetic single tenant",
+          "event_ms": 962.8,
+          "event_passed": true,
+          "predict50": {
+            "clients": 50,
+            "seconds": 0.178,
+            "errors": 0,
+            "p95_ms": 148.64,
+            "target_ms": 500,
+            "passed": true
+          },
+          "dashboard250": {
+            "clients": 250,
+            "seconds": 0.128,
+            "errors": 0,
+            "p95_ms": 106.89,
+            "target_ms": 2000,
+            "passed": true
+          },
+          "dashboard5000": {
+            "clients": 5000,
+            "seconds": 1.932,
+            "errors": 0,
+            "p95_ms": 1551.51,
+            "target_ms": 2000,
+            "passed": true
+          }
+        }
+      ]
+    },
+    "clearinghouse": {
+      "hubs": {
+        "0": 20,
+        "1": 20,
+        "2": 20,
+        "3": 20,
+        "4": 20
+      },
+      "guides": {
+        "270": 100,
+        "271": 100,
+        "278": 100,
+        "837P": 99,
+        "999": 108,
+        "277CA": 100,
+        "276": 100,
+        "277": 100,
+        "835": 100,
+        "837I": 9
+      },
+      "rejected_then_corrected": 8,
+      "blocked": 100,
+      "unauthorized": 0,
+      "receipts": 100,
+      "journal": "829ab6b986900c822e4ba8832f0caad5e149142e3b1a5624546e665bb69d7f0a"
+    },
+    "clinical": {
+      "members": 96,
+      "reviewed": 16,
+      "correct": 8,
+      "route": "graph",
+      "measure": "SIM-Q",
+      "excluded": 10,
+      "eligible": 86,
+      "met": 67,
+      "gaps": 19
+    },
+    "recovery": {
+      "checkpoint": 60,
+      "replayed": 80,
+      "restored": 100,
+      "duplicate_posts": 0,
+      "reconciled": true,
+      "core_down": 180,
+      "analytics_down": 900,
+      "rpo": 120,
+      "rto": 900
+    },
+    "regulatory": {
+      "events": [
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "999",
+          "state": "999"
+        },
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "277CA",
+          "state": "277CA"
+        },
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "MAO-002",
+          "state": "Rejected"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "999",
+          "state": "999"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "277CA",
+          "state": "277CA"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "MAO-002",
+          "state": "Accepted"
+        },
+        {
+          "product": "Quality",
+          "attempt": 1,
+          "stage": "IDSS import",
+          "state": "IDSS import"
+        },
+        {
+          "product": "Quality",
+          "attempt": 1,
+          "stage": "IDSS submission",
+          "state": "Rejected"
+        },
+        {
+          "product": "Quality",
+          "attempt": 2,
+          "stage": "IDSS import",
+          "state": "IDSS import"
+        },
+        {
+          "product": "Quality",
+          "attempt": 2,
+          "stage": "IDSS submission",
+          "state": "Accepted"
+        }
+      ],
+      "rejected": 2,
+      "corrected": 2,
+      "accepted": 2,
+      "out_of_order_blocked": 2
+    },
+    "agent_count": 12,
+    "practice": {
+      "inputs": {
+        "staff": 6,
+        "daily_capacity": 18,
+        "inflow": 110,
+        "backlog": 450,
+        "denial_bps": 590,
+        "appeal_bps": 5400,
+        "allowed": 19000,
+        "cost": 12400,
+        "salary": 31000,
+        "lag": 22
+      },
+      "net_cents": [
+        -3888000,
+        -3470000,
+        -3071000
+      ],
+      "backlog": [
+        500,
+        626,
+        753
+      ],
+      "unresolved": [
+        244,
+        264,
+        285
+      ],
+      "processed": [
+        9720,
+        9720,
+        9720
+      ],
+      "pending_cents": [
+        45562000,
+        45885000,
+        46208000
+      ],
+      "trajectory": [
+        {
+          "day": 10,
+          "net": -15252000,
+          "backlog": 471
+        },
+        {
+          "day": 20,
+          "net": -30504000,
+          "backlog": 491
+        },
+        {
+          "day": 30,
+          "net": -30309000,
+          "backlog": 511
+        },
+        {
+          "day": 40,
+          "net": -26257000,
+          "backlog": 532
+        },
+        {
+          "day": 50,
+          "net": -22167000,
+          "backlog": 552
+        },
+        {
+          "day": 60,
+          "net": -17602000,
+          "backlog": 570
+        },
+        {
+          "day": 70,
+          "net": -12885000,
+          "backlog": 588
+        },
+        {
+          "day": 80,
+          "net": -8187000,
+          "backlog": 607
+        },
+        {
+          "day": 90,
+          "net": -3470000,
+          "backlog": 626
+        }
+      ],
+      "paths": 2000,
+      "days": 90
+    }
+  },
+  "preflight": {
+    "run": "8f1918085f1d04383b625aec4b96e6b6f577ad7f6be6c4a1f28a1c4d86a3d931",
+    "inputs": {
+      "staff": 6,
+      "inflow": 110,
+      "lag": 22,
+      "virtual_users": 5000,
+      "seed": 73,
+      "correction_pct": 60,
+      "defect_bps": 120,
+      "surprise_bps": 26,
+      "posting_bps": 0,
+      "appeal_bps": 5400,
+      "outage_days": 0,
+      "support_pct": 100,
+      "core_down": 180,
+      "analytics_down": 900,
+      "backup_seconds": 120,
+      "restore_seconds": 900,
+      "paths": 10000,
+      "months": 36,
+      "capital": 1500000,
+      "customers": 5,
+      "price": 5000,
+      "leads": 60,
+      "win_bps": 1400,
+      "churn_bps": 180,
+      "slots": 10,
+      "fixed": 90000,
+      "accounts_per_staff": 12,
+      "salary": 9000,
+      "cloud": 250,
+      "inference": 75,
+      "cac": 8000,
+      "setup": 2500,
+      "size": "Enterprise"
+    },
+    "checks": [
+      {
+        "name": "First-pass clean claims",
+        "value": 98.7998408,
+        "target": "\u2265 98%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Preventable denials",
+        "value": 2.2447414,
+        "target": "\u2264 3%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Payment posting accuracy",
+        "value": 100.0,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Financial reconciliation",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Duplicate postings",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Unauthorized submissions",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Loopback",
+        "status": "Pass"
+      },
+      {
+        "name": "Missed filing deadlines",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial precision",
+        "value": 97.17446339215883,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial recall",
+        "value": 88.462956950438,
+        "target": "\u2265 95%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Fail"
+      },
+      {
+        "name": "Unsupported coding changes",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Agent replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Dashboard p95",
+        "value": null,
+        "target": "< 2000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Prediction p95",
+        "value": null,
+        "target": "< 500 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Event processing",
+        "value": null,
+        "target": "< 5000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Core availability",
+        "value": 99.99305555555556,
+        "target": "\u2265 99.99%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Analytics availability",
+        "value": 99.96527777777777,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery point",
+        "value": 120,
+        "target": "\u2264 300 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery time",
+        "value": 900,
+        "target": "\u2264 1800 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Audit traceability",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Batch coverage",
+        "status": "Pass"
+      },
+      {
+        "name": "Eligible workflow automation",
+        "value": 99.70011048023032,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      }
+    ],
+    "market": {
+      "members": 10000000,
+      "years": 10,
+      "claims": 1000000000,
+      "providers": 25000,
+      "organizations": 1000,
+      "payers": 100,
+      "medicare_plans": 50,
+      "medicaid_programs": 20,
+      "clearinghouses": 5,
+      "claim_chain": "63da820c6fcec83d195c6c920a0b5b4f8292092752c520988850db1eb49a36d3",
+      "specialties": [
+        {
+          "name": "Physical therapy",
+          "claims": 75000000,
+          "denied": 1709639,
+          "rejected": 899106
+        },
+        {
+          "name": "Rehabilitation",
+          "claims": 75000000,
+          "denied": 1763488,
+          "rejected": 900044
+        },
+        {
+          "name": "Sports medicine",
+          "claims": 75000000,
+          "denied": 1822409,
+          "rejected": 900543
+        },
+        {
+          "name": "Orthopedics",
+          "claims": 75000000,
+          "denied": 1877146,
+          "rejected": 899724
+        },
+        {
+          "name": "Medicare Advantage",
+          "claims": 500000000,
+          "denied": 12894805,
+          "rejected": 6002075
+        },
+        {
+          "name": "Medicaid",
+          "claims": 200000000,
+          "denied": 5309859,
+          "rejected": 2400100
+        }
+      ]
+    },
+    "payer": {
+      "corrected": 34660227,
+      "preventable": 22447414,
+      "payments": 988329641,
+      "denied": 25377346,
+      "successful_appeals": 13706987,
+      "authorization_flags": 13157262,
+      "documentation_flags": 10275052,
+      "rejected": 12001592,
+      "late": 0,
+      "reviewed": 71213844,
+      "eligible": 930938501,
+      "automated": 928146714,
+      "allowed_cents": 23746330693500,
+      "paid_cents": 23467429141850,
+      "posted_cents": 23467429141850,
+      "unpaid_cents": 278901551650,
+      "posting_errors": 0,
+      "validation_claims": 100000000,
+      "tp": 2245112,
+      "fp": 65281,
+      "fn": 292800
+    },
+    "workload": {
+      "simultaneous_burst": {
+        "workers": 64,
+        "service_ms": {
+          "dashboard": 4,
+          "predict": 15,
+          "write": 35
+        },
+        "p95_ms": 535,
+        "drained_ms": 592
+      },
+      "virtual_users": 5000,
+      "peak_second": 105,
+      "mix": {
+        "dashboard": 3986,
+        "predict": 751,
+        "write": 263
+      },
+      "trials": []
+    },
+    "clearinghouse": {
+      "hubs": {
+        "0": 20,
+        "1": 20,
+        "2": 20,
+        "3": 20,
+        "4": 20
+      },
+      "guides": {
+        "270": 100,
+        "271": 100,
+        "278": 100,
+        "837P": 99,
+        "999": 108,
+        "277CA": 100,
+        "276": 100,
+        "277": 100,
+        "835": 100,
+        "837I": 9
+      },
+      "rejected_then_corrected": 8,
+      "blocked": 100,
+      "unauthorized": 0,
+      "receipts": 100,
+      "journal": "829ab6b986900c822e4ba8832f0caad5e149142e3b1a5624546e665bb69d7f0a"
+    },
+    "clinical": {
+      "members": 96,
+      "reviewed": 16,
+      "correct": 8,
+      "route": "graph",
+      "measure": "SIM-Q",
+      "excluded": 10,
+      "eligible": 86,
+      "met": 67,
+      "gaps": 19
+    },
+    "recovery": {
+      "checkpoint": 60,
+      "replayed": 80,
+      "restored": 100,
+      "duplicate_posts": 0,
+      "reconciled": true,
+      "core_down": 180,
+      "analytics_down": 900,
+      "rpo": 120,
+      "rto": 900
+    },
+    "regulatory": {
+      "events": [
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "999",
+          "state": "999"
+        },
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "277CA",
+          "state": "277CA"
+        },
+        {
+          "product": "Risk",
+          "attempt": 1,
+          "stage": "MAO-002",
+          "state": "Rejected"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "999",
+          "state": "999"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "277CA",
+          "state": "277CA"
+        },
+        {
+          "product": "Risk",
+          "attempt": 2,
+          "stage": "MAO-002",
+          "state": "Accepted"
+        },
+        {
+          "product": "Quality",
+          "attempt": 1,
+          "stage": "IDSS import",
+          "state": "IDSS import"
+        },
+        {
+          "product": "Quality",
+          "attempt": 1,
+          "stage": "IDSS submission",
+          "state": "Rejected"
+        },
+        {
+          "product": "Quality",
+          "attempt": 2,
+          "stage": "IDSS import",
+          "state": "IDSS import"
+        },
+        {
+          "product": "Quality",
+          "attempt": 2,
+          "stage": "IDSS submission",
+          "state": "Accepted"
+        }
+      ],
+      "rejected": 2,
+      "corrected": 2,
+      "accepted": 2,
+      "out_of_order_blocked": 2
+    },
+    "agent_count": 12,
+    "practice": {
+      "inputs": {
+        "staff": 6,
+        "daily_capacity": 18,
+        "inflow": 110,
+        "backlog": 450,
+        "denial_bps": 254,
+        "appeal_bps": 5400,
+        "allowed": 19000,
+        "cost": 12400,
+        "salary": 31000,
+        "lag": 22
+      },
+      "net_cents": [
+        -487000,
+        -202000,
+        64000
+      ],
+      "backlog": [
+        500,
+        630,
+        758
+      ],
+      "unresolved": [
+        100,
+        113,
+        127
+      ],
+      "processed": [
+        9720,
+        9720,
+        9720
+      ],
+      "pending_cents": [
+        45239000,
+        45467000,
+        45676000
+      ],
+      "trajectory": [
+        {
+          "day": 10,
+          "net": -15252000,
+          "backlog": 470
+        },
+        {
+          "day": 20,
+          "net": -30504000,
+          "backlog": 490
+        },
+        {
+          "day": 30,
+          "net": -29758000,
+          "backlog": 509
+        },
+        {
+          "day": 40,
+          "net": -25003000,
+          "backlog": 527
+        },
+        {
+          "day": 50,
+          "net": -20248000,
+          "backlog": 547
+        },
+        {
+          "day": 60,
+          "net": -15284000,
+          "backlog": 569
+        },
+        {
+          "day": 70,
+          "net": -10244000,
+          "backlog": 587
+        },
+        {
+          "day": 80,
+          "net": -5223000,
+          "backlog": 608
+        },
+        {
+          "day": 90,
+          "net": -202000,
+          "backlog": 630
+        }
+      ],
+      "paths": 2000,
+      "days": 90
+    }
+  },
+  "practice_runs": {
+    "Baseline": {
+      "run": "755e130b5684d2284a020c39c0659b173c3d5c1385f5acdfe72a619de2be7b6d",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 1400,
+        "churn_bps": 180,
+        "slots": 10,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          5,
+          6,
+          7
+        ],
+        "ever_pct": 97.46,
+        "first_month_if_hit": [
+          28,
+          31,
+          34
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          321175,
+          355900,
+          401077
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          5,
+          8,
+          12
+        ],
+        "lost": [
+          2,
+          4,
+          7
+        ],
+        "activated": [
+          6,
+          9,
+          10
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          1040000,
+          1130000,
+          1220000
+        ],
+        "customers": [
+          208,
+          226,
+          244
+        ],
+        "profit": [
+          630775,
+          704500,
+          778850
+        ],
+        "gross": [
+          810400,
+          885550,
+          951700
+        ],
+        "cash": [
+          12064772,
+          13356312,
+          14604920
+        ],
+        "waiting": [
+          0,
+          0,
+          4
+        ],
+        "staff": [
+          18,
+          19,
+          21
+        ],
+        "target_pct": 97.37
+      }
+    },
+    "Preflight review": {
+      "run": "a2ddac54ba62e16a7121e95a03b2acbf0be035cbddc957010396daef777ffe1f",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 60,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 1400,
+        "churn_bps": 180,
+        "slots": 10,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Denial recall"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          5,
+          6,
+          7
+        ],
+        "ever_pct": 97.46,
+        "first_month_if_hit": [
+          28,
+          31,
+          34
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          321175,
+          355900,
+          401077
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          5,
+          8,
+          12
+        ],
+        "lost": [
+          2,
+          4,
+          7
+        ],
+        "activated": [
+          6,
+          9,
+          10
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          1040000,
+          1130000,
+          1220000
+        ],
+        "customers": [
+          208,
+          226,
+          244
+        ],
+        "profit": [
+          630775,
+          704500,
+          778850
+        ],
+        "gross": [
+          810400,
+          885550,
+          951700
+        ],
+        "cash": [
+          12064772,
+          13356312,
+          14604920
+        ],
+        "waiting": [
+          0,
+          0,
+          4
+        ],
+        "staff": [
+          18,
+          19,
+          21
+        ],
+        "target_pct": 97.37
+      }
+    },
+    "Payer disruption": {
+      "run": "5b9ccc679366156f64c8b1a861806329f8e21bec70670aae039559e591468461",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 500,
+        "surprise_bps": 230,
+        "posting_bps": 15,
+        "appeal_bps": 5400,
+        "outage_days": 41,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 1400,
+        "churn_bps": 180,
+        "slots": 10,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "First-pass clean claims",
+        "Preventable denials",
+        "Payment posting accuracy",
+        "Financial reconciliation",
+        "Missed filing deadlines",
+        "Denial recall"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          5,
+          6,
+          7
+        ],
+        "ever_pct": 97.46,
+        "first_month_if_hit": [
+          28,
+          31,
+          34
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          321175,
+          355900,
+          401077
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          5,
+          8,
+          12
+        ],
+        "lost": [
+          2,
+          4,
+          7
+        ],
+        "activated": [
+          6,
+          9,
+          10
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          1040000,
+          1130000,
+          1220000
+        ],
+        "customers": [
+          208,
+          226,
+          244
+        ],
+        "profit": [
+          630775,
+          704500,
+          778850
+        ],
+        "gross": [
+          810400,
+          885550,
+          951700
+        ],
+        "cash": [
+          12064772,
+          13356312,
+          14604920
+        ],
+        "waiting": [
+          0,
+          0,
+          4
+        ],
+        "staff": [
+          18,
+          19,
+          21
+        ],
+        "target_pct": 97.37
+      }
+    },
+    "Evidence loss": {
+      "run": "c093cbf0fc9e9cd530ee06cb9c9ef63bb13474ef3a7800c881cbe8234c545828",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 0,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 1400,
+        "churn_bps": 180,
+        "slots": 10,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 10,
+        "correct": 3,
+        "route": "hold",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          5,
+          6,
+          7
+        ],
+        "ever_pct": 97.46,
+        "first_month_if_hit": [
+          28,
+          31,
+          34
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          321175,
+          355900,
+          401077
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          5,
+          8,
+          12
+        ],
+        "lost": [
+          2,
+          4,
+          7
+        ],
+        "activated": [
+          6,
+          9,
+          10
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          1040000,
+          1130000,
+          1220000
+        ],
+        "customers": [
+          208,
+          226,
+          244
+        ],
+        "profit": [
+          630775,
+          704500,
+          778850
+        ],
+        "gross": [
+          810400,
+          885550,
+          951700
+        ],
+        "cash": [
+          12064772,
+          13356312,
+          14604920
+        ],
+        "waiting": [
+          0,
+          0,
+          4
+        ],
+        "staff": [
+          18,
+          19,
+          21
+        ],
+        "target_pct": 97.37
+      }
+    },
+    "Recovery delay": {
+      "run": "6e0d5cb45f0077fa495996e3de81329d3470315859a9b985cf0eae1ec7b68fc1",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 700,
+        "analytics_down": 2800,
+        "backup_seconds": 720,
+        "restore_seconds": 2400,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 1400,
+        "churn_bps": 180,
+        "slots": 10,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials",
+        "Core availability",
+        "Analytics availability",
+        "Recovery point",
+        "Recovery time"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          5,
+          6,
+          7
+        ],
+        "ever_pct": 97.46,
+        "first_month_if_hit": [
+          28,
+          31,
+          34
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          321175,
+          355900,
+          401077
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          5,
+          8,
+          12
+        ],
+        "lost": [
+          2,
+          4,
+          7
+        ],
+        "activated": [
+          6,
+          9,
+          10
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          1040000,
+          1130000,
+          1220000
+        ],
+        "customers": [
+          208,
+          226,
+          244
+        ],
+        "profit": [
+          630775,
+          704500,
+          778850
+        ],
+        "gross": [
+          810400,
+          885550,
+          951700
+        ],
+        "cash": [
+          12064772,
+          13356312,
+          14604920
+        ],
+        "waiting": [
+          0,
+          0,
+          4
+        ],
+        "staff": [
+          18,
+          19,
+          21
+        ],
+        "target_pct": 97.37
+      }
+    },
+    "Sales slowdown": {
+      "run": "871a91c2604724be876ecbb4c5d61257f29ff46ef615bd9e8cb242a1885ff9f0",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 650,
+        "churn_bps": 350,
+        "slots": 5,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          7,
+          9,
+          12
+        ],
+        "ever_pct": 0.0,
+        "first_month_if_hit": null,
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          397745,
+          468400,
+          571352
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          2,
+          4,
+          6
+        ],
+        "lost": [
+          1,
+          3,
+          5
+        ],
+        "activated": [
+          2,
+          4,
+          5
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          355000,
+          410000,
+          465000
+        ],
+        "customers": [
+          71,
+          82,
+          93
+        ],
+        "profit": [
+          138875,
+          184825,
+          232962
+        ],
+        "gross": [
+          277925,
+          320350,
+          362775
+        ],
+        "cash": [
+          3228495,
+          4010912,
+          4793022
+        ],
+        "waiting": [
+          0,
+          0,
+          3
+        ],
+        "staff": [
+          6,
+          7,
+          8
+        ],
+        "target_pct": 0.0
+      }
+    },
+    "Cash stress": {
+      "run": "b286e29b0c88285797cab1e27094d3890b25881440c6f9fc1ed9b27a7dc089bb",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 200000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 60,
+        "win_bps": 700,
+        "churn_bps": 450,
+        "slots": 3,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 16000,
+        "setup": 8000,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          15,
+          19,
+          24
+        ],
+        "ever_pct": 0.0,
+        "first_month_if_hit": null,
+        "capital_shortfall_pct": 100.0,
+        "peak_funding": [
+          1414460,
+          1689625,
+          2029002
+        ],
+        "profitable_pct": 78.96
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          2,
+          4,
+          7
+        ],
+        "lost": [
+          1,
+          2,
+          5
+        ],
+        "activated": [
+          3,
+          3,
+          3
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          245000,
+          275000,
+          305000
+        ],
+        "customers": [
+          49,
+          55,
+          61
+        ],
+        "profit": [
+          -20525,
+          31425,
+          75475
+        ],
+        "gross": [
+          188400,
+          212125,
+          235500
+        ],
+        "cash": [
+          -1716125,
+          -1244700,
+          -773844
+        ],
+        "waiting": [
+          29,
+          44,
+          59
+        ],
+        "staff": [
+          5,
+          5,
+          6
+        ],
+        "target_pct": 0.0
+      }
+    },
+    "Expansion": {
+      "run": "4a9f49f1542d6b8f150168e139887739bdbb0db5a728b5579a5282431284cedc",
+      "inputs": {
+        "staff": 6,
+        "inflow": 110,
+        "lag": 22,
+        "virtual_users": 20000,
+        "seed": 73,
+        "correction_pct": 0,
+        "defect_bps": 120,
+        "surprise_bps": 26,
+        "posting_bps": 0,
+        "appeal_bps": 5400,
+        "outage_days": 0,
+        "support_pct": 100,
+        "core_down": 180,
+        "analytics_down": 900,
+        "backup_seconds": 120,
+        "restore_seconds": 900,
+        "paths": 10000,
+        "months": 36,
+        "capital": 1500000,
+        "customers": 5,
+        "price": 5000,
+        "leads": 100,
+        "win_bps": 1750,
+        "churn_bps": 180,
+        "slots": 18,
+        "fixed": 90000,
+        "accounts_per_staff": 12,
+        "salary": 9000,
+        "cloud": 250,
+        "inference": 75,
+        "cac": 8000,
+        "setup": 2500,
+        "size": "Practice"
+      },
+      "failures": [
+        "Preventable denials"
+      ],
+      "unmeasured": [
+        "Dashboard p95",
+        "Prediction p95",
+        "Event processing"
+      ],
+      "clinical": {
+        "members": 96,
+        "reviewed": 16,
+        "correct": 8,
+        "route": "graph",
+        "measure": "SIM-Q",
+        "excluded": 10,
+        "eligible": 86,
+        "met": 67,
+        "gaps": 19
+      },
+      "workload": {
+        "simultaneous_burst": {
+          "workers": 64,
+          "service_ms": {
+            "dashboard": 4,
+            "predict": 15,
+            "write": 35
+          },
+          "p95_ms": 2116,
+          "drained_ms": 2256
+        },
+        "virtual_users": 20000,
+        "peak_second": 376,
+        "mix": {
+          "dashboard": 16074,
+          "predict": 2947,
+          "write": 979
+        },
+        "trials": []
+      },
+      "business": {
+        "paths": 10000,
+        "first_profitable_month": [
+          4,
+          5,
+          5
+        ],
+        "ever_pct": 100.0,
+        "first_month_if_hit": [
+          12,
+          13,
+          14
+        ],
+        "capital_shortfall_pct": 0.0,
+        "peak_funding": [
+          354425,
+          396700,
+          453650
+        ],
+        "profitable_pct": 100.0
+      },
+      "final_month": {
+        "month": 36,
+        "new_sales": [
+          13,
+          17,
+          22
+        ],
+        "lost": [
+          5,
+          8,
+          12
+        ],
+        "activated": [
+          16,
+          18,
+          18
+        ],
+        "support_backlog": [
+          0,
+          0,
+          0
+        ],
+        "mrr": [
+          2210000,
+          2325000,
+          2420000
+        ],
+        "customers": [
+          442,
+          465,
+          484
+        ],
+        "profit": [
+          1449400,
+          1544675,
+          1632050
+        ],
+        "gross": [
+          1733350,
+          1822875,
+          1893700
+        ],
+        "cash": [
+          27242872,
+          28865150,
+          30233257
+        ],
+        "waiting": [
+          0,
+          6,
+          23
+        ],
+        "staff": [
+          37,
+          39,
+          41
+        ],
+        "target_pct": 100.0
+      }
+    }
+  }
+}

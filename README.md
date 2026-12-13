@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Simulation Lab walkthrough and limits](docs/SIMULATION-LAB.md) · [Synthetic acceptance results](docs/simulation-lab-results.json)
+
 [Implementation audit and release requirements](docs/ANALYTICS-QUALIFICATION.md)
 
 [Advanced analytics, healthcare digital twin and 12 agents](docs/ADVANCED-ANALYTICS.md) · [Synthetic benchmark results](docs/analytics-benchmark.json)

@@ -231,3 +231,22 @@
 .cm-curve b{color:#5553ad}.cm-curve strong{color:#05776b}
 .cm-values{margin:5px 0}.cm-values>div{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e7eef3;padding:5px 0}
 .cm-values dt{max-width:100%;color:#335371}.cm-values dd{margin:0 0 0 auto;flex:1 1 51%;text-align:right;min-width:0}
+#lab{min-width:0;overflow-wrap:anywhere}
+#lab summary{padding:12px 0;font-weight:650;cursor:pointer}
+#lab details{border-top:1px solid #d7e2e8}
+#lab label,#lab select{max-width:100%}
+#lab .viz{min-width:0;display:block}
+#lab svg{display:block;width:100%;max-height:300px;font:12px system-ui;fill:#344d61}
+.lab-stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr))}
+.lab-stats div{padding:16px;border:1px solid #d1e4e2;background:#f1faf7;border-radius:14px;color:#164941}
+.lab-stats dd{font-size:1.45rem;font-weight:700;margin:5px 0 0;letter-spacing:-.04em}
+.lab-scroll{overflow:auto;max-width:100%;margin:16px 0}
+.lab-scroll table{min-width:620px;width:100%;border-collapse:collapse;font-size:.91rem}
+.lab-scroll td,.lab-scroll th{padding:10px 8px;text-align:left;border-bottom:1px solid #dfe7ef}
+.lab-scroll th{background:#e5eff6;color:#223f56}
+#lab pre{max-height:390px;white-space:pre-wrap;overflow:auto}
+.lab-notice{background:#fff5e3;color:#784109;border-left:4px solid #b26811;padding:12px 16px;margin-bottom:18px;border-radius:4px 12px 12px 4px}
+#lab .actions label{min-width:0}
+#lab .actions select{display:block;min-width:0}
+#labForm .actions{margin:0}
+#labForm details{margin:0}

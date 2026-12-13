@@ -3,7 +3,7 @@ from pathlib import Path
 from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import pop_review, command_center
+import pop_review, command_center, simulation_lab
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -63,6 +63,7 @@ with db() as q:
     stream.init(q)
     experience.init(q)
     command_center.init(q)
+    simulation_lab.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
@@ -960,6 +961,8 @@ def products_for(tenant):
             return billing.products(q, tenant)
     return billing.PRODUCTS
 
+
+simulation_lab.install(app, db, lambda: identity(), products_for)
 
 command_center.install(
     app,

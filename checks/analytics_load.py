@@ -5,7 +5,7 @@ from pathlib import Path
 import aiohttp, requests
 
 
-def bench(users):
+def bench(users, reports=None):
     import uuid
 
     require = 1 <= users <= 5000
@@ -160,6 +160,8 @@ def bench(users):
                 ("dashboard", users),
             ]:
                 report[op + str(n)] = asyncio.run(run(n, op))
+            if reports is not None:
+                reports.append(report)
             print(json.dumps(report), flush=True)
             return (
                 all(v["passed"] for v in report.values() if isinstance(v, dict))

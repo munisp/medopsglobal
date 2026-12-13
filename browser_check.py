@@ -369,6 +369,15 @@ with sync_playwright() as p:
                 page.wait_for_selector('[data-name="Workforce"][open]')
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert not errors, errors
+                open_page("Lab")
+                page.click("#labForm button.primary")
+                page.wait_for_selector("#labHistory",timeout=15000)
+                page.select_option("#labPreset","Sales slowdown")
+                page.click("#labForm button.primary")
+                page.wait_for_selector("#labCompare",timeout=15000)
+                assert page.locator("#labReport svg").count()==1
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                assert not errors, errors
                 page.context.set_offline(True)
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_selector("text=You are offline")
