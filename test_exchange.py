@@ -356,6 +356,8 @@ class Exchange(unittest.TestCase):
                 AUTOMATION_TENANT="a",
                 PUBLIC_URL="https://example.org",
             )
+            import certification
+
             permit = json.dumps(
                 dict(
                     route=e.route(),
@@ -367,6 +369,14 @@ class Exchange(unittest.TestCase):
                     issued="2026-01-01",
                     expires="2026-02-01",
                     evidence={x: "a" * 64 for x in edi_release.GATES},
+                    payer_matrix={
+                        k: dict(
+                            tested="2026-01-01",
+                            expires="2026-02-01",
+                            artifacts={x: e.sha(k + x) for x in cases},
+                        )
+                        for k, cases in certification.matrix().items()
+                    },
                 )
             ).encode()
             os.environ.update(

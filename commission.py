@@ -284,7 +284,10 @@ def check(folder, online):
         signed = json.loads(base64.b64decode(e["EDI_PERMIT"]))
         expected = edi_release.candidate(folder)
         if (
-            any(signed[k] != expected[k] for k in ("owner", "reviewer", "evidence"))
+            any(
+                signed[k] != expected[k]
+                for k in ("owner", "reviewer", "evidence", "payer_matrix")
+            )
             or signed["expires"] > expected["expires"]
         ):
             errors.append("Release evidence changed since signature")

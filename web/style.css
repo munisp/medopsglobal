@@ -10,3 +10,4 @@
 @media(max-width:650px){#products button{padding:8px 7px}main{margin-top:16px}}
 .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}.targets .suiteRow{margin-bottom:0}
 #workspace details{margin:0 0 16px;overflow-wrap:anywhere}#workspace details pre{white-space:pre-wrap;overflow-wrap:anywhere}#workspace summary{cursor:pointer;color:#006961}
+.iqMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px;margin:18px 0}.iqMetrics div{border-radius:10px;background:#e0f3ee;color:#125952;padding:14px}.iqMetrics strong{display:block;font-size:22px}dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}

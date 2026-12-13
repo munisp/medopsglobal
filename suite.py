@@ -439,7 +439,21 @@ def apply(s, a, p, t, actor, tenant, live, *, reviewed=False):
     if a == "team_appeal":
         from specialist import appeal_sections
 
+        import chart_intelligence
+
+        chart_intelligence.guard(s, r["id"])
         facts = appeal_sections(r, p)
+        for chart in s.get("charts", []):
+            if chart["case"] == r["id"] and chart["state"] == "Verified":
+                facts.append(
+                    (
+                        "Chart review",
+                        "Service "
+                        + chart["service"]
+                        + " / evidence digest "
+                        + chart["digest"],
+                    )
+                )
         if r.get("specialty", "Unclassified") != "Unclassified":
             facts.append(("Service specialty", r["specialty"]))
         if "profile" in r:

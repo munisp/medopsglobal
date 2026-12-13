@@ -44,13 +44,37 @@ Object.assign(cfg.forms,{
  fee_terms:['Record outcome agreement','plan|Agreement|Starter/Professional/Growth/Enterprise/Strategic','bps|Strategic rate in basis points (500–700). Enter 0 for preset plans','baseline|Excluded baseline USD','contract|Signed agreement reference'],
  fee_issue:['Record reviewed fee or credit',verify]
 })
+const chartBase=['mode|Review type|Prospective/Retrospective/Verification','service|Encounter date|date','check|Confirm patient and service match|Matched/']
+const packet='packet|JSON data or upload|long'
+const tracks=['Practice','Billing partner','Health plan','Advisor']
+const stages=['Research','Contacted','Discovery','Scoped','Agreement','Pilot','Evaluation','Renewed','Closed','Do not contact']
+let model='V28'
+Object.assign(cfg.forms,{
+ cert_refresh:['Check signed release and payer enrollment'],
+ iq_library:['Import coding library',packet],
+ iq_publish:['Approve coding library',...review],
+ iq_chart:['Extract chart evidence',...chartBase,packet],
+ iq_fhir:['Retrieve linked FHIR chart',...chartBase,'document|Final DocumentReference ID'],
+ iq_code:['Review spans','disposition|Finding|No change/Review addition/Review removal/Query','ticket|Coding record reference','packet|JSON decisions in span order|long'],
+ iq_validate:['Verify coding','result|Action|Verify/Return','ticket|Evidence reference'],
+ iq_sample:['Create audit sample','mode|Audit type|Mock RADV/HHS RADV/Contract RADV/National RADV','count|Charts|number','ticket|Audit reference'],
+ iq_audit:['Record audit','result|Finding|Supported/Discrepancy','ticket|Evidence reference'],
+ plan_load:['Import plan cohort',packet],
+ plan_review:['Approve plan inputs',...review],
+ plan_follow:['Record follow-up','member|Member key','result|Status|Assigned/Retrieved/Unable/Reviewed/Do not contact','ticket|Record reference'],
+ lead_add:['Add target account','company|Organization','track|Audience|'+tracks.join('/'),'owner|Account owner'],
+ lead_step:['Update pipeline','stage|Stage|'+stages.join('/'),'due|Next review date (ignored on close)|date','ticket|Activity reference']
+})
+const more=(title,obj)=>'<details><summary>'+esc(title)+'</summary><pre>'+esc(typeof obj==='string'?obj:JSON.stringify(obj,null,2))+'</pre></details>'
+const metrics=obj=>'<div class="iqMetrics">'+Object.entries(obj).map(([k,v])=>'<div>'+esc(k)+'<strong>'+esc(v)+'</strong></div>').join('')+'</div>'
+
 const usd=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
 const btn=(op,id='',label=cfg.forms[op][0])=>'<button data-op="'+op+'" data-key="'+esc(id)+'">'+esc(label)+'</button>'
 const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'+esc(title)+'</strong><p>'+esc(detail)+'</p><span class="warn">'+esc(flag)+'</span></div><div class="actions">'+tools+'</div></div>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','Reliability'].filter(n=>n!=='Practice'||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
+ $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','Charts','Population','Outreach','Reliability'].filter(n=>!['Practice','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
  $('worklist').hidden=tab!=='Claims';$('workspace').hidden=tab==='Claims'
  const s=state.suite
  const practice=s.practice
@@ -60,9 +84,45 @@ const view=window.productsView=()=>{
  }
  let html=''
  function section(title,sub,tools=''){html+='<label>MEDOPS GLOBAL / '+esc(tab.toUpperCase())+'</label><h1>'+title+'</h1><p>'+sub+'</p><div class="actions">'+tools+'</div>'}
+ if(tab==='Charts'&&s.intelligence){
+   const x=s.intelligence
+   section('Chart evidence','Review evidence against the original document. These findings never add or remove codes automatically.',btn('iq_library')+btn('iq_sample'))
+   html+=metrics({'Charts':x.charts.length,'Awaiting coding':x.charts.filter(c=>c.state==='Coding').length,'Verified':x.charts.filter(c=>c.state==='Verified').length,'Corrections':x.charts.filter(c=>c.state==='Correction').length})
+   html+='<h2>Coding queue</h2>'
+   html+=[...x.charts].reverse().map(c=>{
+     const a=c.audit
+     const tools=c.state==='Verification'?btn('iq_validate',c.id):c.state!=='Verified'?btn('iq_code',c.id):a&&!a.result?btn('iq_audit',c.id):''
+     return row(c.claim+' · '+c.state,c.mode+' · '+c.service+' · '+c.source+' · '+c.spans.length+' spans · '+c.version+' · Review priority '+c.uncertainty,tools,a?a.mode+' · '+(a.result||'Pending'):'')+more('Inspect spans, decisions and provenance',c)
+   }).join('')||empty
+   html+='<h2>Review libraries</h2>'
+   html+=[...x.libraries].reverse().map(l=>row(l.version,l.source,l.reviewer?'':btn('iq_publish',l.id),l.reviewer?'Approved':'Awaiting review')+more('Inspect mappings',l.terms)).join('')||empty
+   html+='<h2>Eligible claims</h2>'
+   html+=s.claims.filter(c=>['Investigate','Review'].includes(c.status)).map(c=>row(c.name,c.specialty+' · '+c.payer,btn('iq_chart',c.id)+(c.ehr&&!state.demo?btn('iq_fhir',c.id):''))).join('')||empty
+   html+=more('Reviewed annotation counts',x.feedback)
+ }
+ if(tab==='Population'&&s.populations){
+   section('Risk and quality','Compare supplied model scenarios and measure results. Review historical signals before assigning chart retrieval. No patient messages or payer filings are sent.',btn('plan_load'))
+   html+='<label>Prioritization scenario <select id="iqModel">'+['V24','Blend 1','Blend 2','V28'].map(k=>'<option '+(k===model?'selected':'')+'>'+k+'</option>').join('')+'</select></label>'
+   for(const d of s.populations){
+     html+=row(d.plan+' · '+d.period,d.segment+' · '+d.versions+' · Benchmark '+d.source+' '+d.benchmark/100+'%',d.pending?btn('plan_review',d.id):btn('plan_follow',d.id))
+     if(d.pending){html+=more('Review cohort before approval',d.members);continue}
+     html+=metrics({'Members':d.kpi.Members,'Not seen':d.kpi['Not seen'],'Measure gaps':d.kpi['Measure gaps'],'Provider flags':d.kpi['Provider flags']})+more('Executive measures',d.kpi)
+     html+='<h2>Provider comparisons</h2>'+d.quality.map(q=>row(q.provider+' · '+q.measure,q.met+' of '+q.eligible+' met · '+(q.bps==null?'No denominator':q.bps/100+'%')+' · '+q.excluded+' excluded','',q.review?'Review gap':'')).join('')
+     html+='<h2>Retrieval queue</h2>'
+     html+=[...d.queue].sort((a,b)=>b.amount[model]-a.amount[model]).map(m=>row(m.member+' · '+m.state,m.provider+' · '+usd(m.amount[model])+' estimated · '+(m.not_seen?'No visit recorded':'Seen')+' · Prior categories to review '+(m.recapture.join(', ')||'none')+' · Historical event rate '+(m.event_rate==null?'unknown':m.event_rate+'%')+' · Experimental next-event estimate '+(m.estimate==null?'insufficient history':m.estimate+'% across '+m.training+' prior observations'),'',m.state==='Do not contact'?'Suppressed':'')+more('Quality review priorities',m.priority)).join('')||empty
+   }
+ }
+ if(tab==='Outreach'&&s.outreach){
+   section('Business development','Use business information only. Review drafts manually. No email, LinkedIn message or patient contact is sent.',btn('lead_add'))
+   html+=metrics({'Accounts':s.outreach.length,'Due':s.outreach.filter(l=>l.due_now).length,'Pilots':s.outreach.filter(l=>l.stage==='Pilot').length,'Renewals':s.outreach.filter(l=>l.stage==='Renewed').length})
+   html+=[...s.outreach].sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')).map(l=>row(l.company+' · '+l.stage,l.track+' · '+l.owner+(l.due?' · '+l.due:''),l.due?btn('lead_step',l.id):'',l.due_now?'Review due':'')+(l.draft?more('Draft introduction',l.draft):'')+more('Activity',l.history)).join('')||empty
+ }
+
  if(tab==='Practice'&&practice.steps){
    cfg.forms.practice_evidence=['Attach evidence reference','step|Onboarding check|'+practice.steps.join('/'),'reference|Approved record reference','expires|Expiration|date']
    section('Practice onboarding','One isolated practice per deployment. Onboarding references help track work. Signed production acceptance remains mandatory.',practice.brand?btn('practice_evidence')+btn('practice_cost'):btn('practice_setup'))
+   const cert=s.certification
+   if(cert)html+=row('Payer acceptance',cert.at?'Last refresh '+new Date(cert.at*1000).toISOString():'No verified route',state.demo?'':btn('cert_refresh'),cert.issue||('Permit through '+cert.expires+' (exclusive)'))+more('Transaction status',cert.channels)
    if(practice.brand){
      html+='<div class="summary">'+esc(practice.brand)+' · '+esc(practice.payer)+' · '+practice.missing.length+' outstanding checks</div>'
      html+=practice.steps.map(k=>{
@@ -151,7 +211,7 @@ const view=window.productsView=()=>{
 }
 $('products').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;view()}}
 let sampleDisc='PT'
-$('workspace').addEventListener('change',e=>{if(e.target.id==='sampleDisc')sampleDisc=e.target.value})
+$('workspace').addEventListener('change',e=>{if(e.target.id==='iqModel'){model=e.target.value;view()}if(e.target.id==='sampleDisc')sampleDisc=e.target.value})
 $('workspace').onclick=async e=>{
  const {op,key}=e.target.dataset
  if(!op)return
@@ -165,7 +225,43 @@ $('workspace').onclick=async e=>{
     const data=await fetch('/specialty-examples.json').then(r=>r.json())
     sample=data[sampleDisc][op]
  }
+ if(state.demo&&['iq_library','iq_chart','plan_load'].includes(op)){
+    sample=(await fetch('/review-examples.json').then(r=>r.json()))[op]
+    if(op==='iq_chart')sample.claim=state.suite.claims.find(x=>x.id===key).name
+ }
  show(op)
+ if(op==='iq_code'){
+   const chart=state.suite.intelligence.charts.find(x=>x.id===key)
+   const area=form.elements.packet
+   area.value=JSON.stringify(chart.spans.map(()=>'Query'))
+   const guide=document.createElement('pre')
+   guide.textContent='Choose Supported, Unsupported, Query or Context for each span.\n'+chart.spans.map((v,i)=>(i+1)+'. '+v.code+' page '+v.page+' offset '+v.offset+(v.caution?' (context only)':'')).join('\n')
+   area.before(guide)
+   const attach=document.createElement('input')
+   attach.type='file';attach.accept='.json';attach.setAttribute('aria-label','Open original packet locally')
+   const preview=document.createElement('div')
+   preview.textContent='Compare the source in the EHR or choose the original chart packet for a local, digest-checked view. Patient text stays in the browser during preview.'
+   attach.onchange=async()=>{
+     preview.replaceChildren()
+     try{
+       const source=JSON.parse(await attach.files[0].text())
+       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source.body))
+       const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+       if(hex!==chart.digest||source.claim!==chart.claim||source.source!==chart.source)throw Error()
+       const pages=source.body.split('\f')
+       preview.textContent='Source digest verified'
+       for(const v of chart.spans){
+         const chars=Array.from(pages[v.page-1]),p=v.offset
+         const line=document.createElement('p'),mark=document.createElement('mark')
+         mark.textContent=chars.slice(p,p+v.length).join('')
+         line.append(v.code+' · '+chars.slice(Math.max(0,p-65),p).join(''),mark,chars.slice(p+v.length,p+v.length+65).join(''))
+         preview.append(line)
+       }
+     }catch{preview.textContent='Document mismatch or invalid file. Review the original record.'}
+   }
+   area.parentElement.before(attach,preview)
+
+ }
  if(sample){
     if(op==='publish_rule'){
       for(const [k,v] of Object.entries(sample)){if(form.elements.namedItem(k))form.elements.namedItem(k).value=v;else{const field=document.createElement('input');field.type='hidden';field.name=k;field.value=v;$('inputs').append(field)}}
@@ -173,7 +269,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','audit_batch','slo_import'].includes(op)){
+ if(['profile_add','episode_add','visit_add','audit_batch','slo_import','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

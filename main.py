@@ -2,6 +2,7 @@ import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
+import certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
@@ -192,7 +193,25 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in autonomy.ACTIONS:
+                if action in chart_intelligence.ACTIONS:
+                    chart_intelligence.apply(s, action, p, actor, bool(issuer), today())
+                    p = dict(id=action)
+                elif action in population.ACTIONS:
+                    population.apply(s, action, p, actor, bool(issuer), today())
+                    p = dict(id=action)
+                elif action in outreach.ACTIONS:
+                    outreach.apply(s, action, p, actor, today())
+                    p = dict(id=action)
+                elif action == "cert_refresh":
+                    report = p["_external"]
+                    prior = s.get("certification", {})
+                    if prior.get("at", 0) > report["at"]:
+                        return s, n
+                    s["certification"] = report
+                    if not report["verified"]:
+                        autonomy.assess(q, tenant, s, str(today()), int(time.time()))
+                    p = {"id": "verified" if report["verified"] else "held"}
+                elif action in autonomy.ACTIONS:
                     if action == "status_once":
                         from common import find, require
 
@@ -268,6 +287,13 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         abort(app.response_class("Payment required", status=402))
                     if action in ("approve", "file", "dispatch", "payer_start"):
                         suite.check_contract(s, p)
+                        if action != "payer_start" or any(
+                            x["id"] == p.get("id")
+                            and x.get("requests")
+                            and x["requests"][-1]["kind"] == "appeal"
+                            for x in s["items"]
+                        ):
+                            chart_intelligence.guard(s, p.get("id"))
                         if issuer:
                             suite.specialties.hold_unreviewed(s, action, p)
                     if issuer and action in ["approve", "review", "sign"]:
@@ -460,11 +486,19 @@ def api():
             if not set(roles) & {"operator", "admin"}:
                 abort(403)
             if (
-                data["action"] in d.admin
+                data["action"]
+                in chart_intelligence.ACTIONS | population.ACTIONS | outreach.ACTIONS
+                or data["action"] in d.admin
                 or data["action"] in suite.ADMIN
                 or data["action"] in autonomy.ACTIONS
                 or data["action"]
-                in ("dispatch_control", "evidence_link", "peer_import", "import_278")
+                in (
+                    "cert_refresh",
+                    "dispatch_control",
+                    "evidence_link",
+                    "peer_import",
+                    "import_278",
+                )
             ) and "admin" not in roles:
                 abort(403)
             if (
@@ -502,6 +536,25 @@ def api():
                 not issuer or "edi_reviewer" not in roles
             ):
                 abort(403)
+            if data["action"] == "iq_fhir":
+                if not issuer:
+                    abort(403)
+                existing, _ = change(tenant, actor)
+                from common import find
+
+                case = find(existing["items"], data["fields"])
+                try:
+                    data["fields"]["_external"] = chart_intelligence.inline(
+                        tenant, case, data["fields"]
+                    )
+                except Exception:
+                    raise ValueError(
+                        "Check FHIR identity, document status and inline text"
+                    ) from None
+            if data["action"] == "cert_refresh":
+                if not issuer or "operations_reviewer" not in roles:
+                    abort(403)
+                data["fields"] = {"_external": certification.probe(tenant)}
             if data["action"] == "evidence_link":
                 from common import find
 
@@ -538,6 +591,11 @@ def api():
             ]
         s, n = change(tenant, actor, *args)
         view = display(s, tenant)
+        if "admin" in roles:
+            view["suite"]["certification"] = certification.status(s, tenant)
+            view["suite"]["intelligence"] = chart_intelligence.summary(s)
+            view["suite"]["populations"] = population.dashboard(s)
+            view["suite"]["outreach"] = outreach.dashboard(s, today())
         if "admin" not in roles:
             practice = view["suite"]["practice"]
             view["suite"]["practice"] = {
@@ -624,6 +682,10 @@ def staticfile(name="index.html"):
 
 def sweep():
     if issuer:
+        try:
+            certification.refresh(change)
+        except Exception:
+            app.logger.error("Payer refresh unavailable")
         try:
             autonomy.sync_report(change)
         except Exception:

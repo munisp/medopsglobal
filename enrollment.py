@@ -15,7 +15,7 @@ FIELDS = {
     "837D": "dentalClaimSubmission",
     "835": "claimPayment",
 }
-DIRECTORY = "https://healthcare.us.stedi.com/2024-04-01/payer/"
+DIRECTORY = "https://payers.us.stedi.com/2024-04-01/payer/"
 ENROLLMENTS = "https://enrollments.us.stedi.com/2024-09-01/enrollments/"
 
 
@@ -95,7 +95,8 @@ def verify(kind=None, body=None):
             and data["status"] == "LIVE"
             and data["provider"]["npi"] == provider
             and data["payer"]["stediPayerId"] == sid
-            and data["payer"]["submittedPayerIdOrAlias"] == payer
+            and data["payer"].get("submittedPayerIdOrAlias", record["primaryPayerId"])
+            == payer
             and data["transactions"][field]["enroll"] is True,
             "Provider enrollment mismatch",
         )

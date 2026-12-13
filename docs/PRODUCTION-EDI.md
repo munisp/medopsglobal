@@ -1,5 +1,7 @@
 # Production EDI runbook
 
+[Payer acceptance and enrollment monitoring](PAYER-ACCEPTANCE.md) includes the mandatory transaction matrix for new permits.
+
 Keep the deployment in synthetic test mode until independent acceptance. No signing keys, patient data, enrollment identifiers or licensed codes belong in Git. The pilot target is three providers and five payers. Run each tenant and partner route in its own isolated deployment and database. Commission each combination independently. Retain evidence of enrollment, guide certification and test receipts for every covered transaction, provider and payer. Do not assume that successful transport proves acceptance or payment.
 
 ## Release sequence

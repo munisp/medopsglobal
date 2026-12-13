@@ -42,6 +42,14 @@ def alerts(q, t, s, today):
         if n:
             counts[role] = counts.get(role, 0) + n
 
+    add(
+        "Coding",
+        sum(
+            c["state"] != "Verified"
+            or bool(c.get("audit") and not c["audit"].get("result"))
+            for c in s.get("charts", [])
+        ),
+    )
     add("Coding", sum(v["state"] == "Review" for v in s.get("visits", [])))
     for r in s["items"] + s.get("screens", []):
         for x in r.get("requests", []):
@@ -111,6 +119,11 @@ def status(q, t, s, today, now=None):
     if os.getenv("MODE") == "deployed":
         import practice, datetime
 
+        import certification
+
+        issue = certification.status(s, t)["issue"]
+        if issue:
+            reasons.append(issue)
         onboarding = practice.dashboard(s, datetime.date.fromisoformat(today))
         if onboarding.get("missing", True):
             reasons.append("Practice onboarding incomplete or expired")

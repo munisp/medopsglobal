@@ -1,0 +1,387 @@
+{
+  "iq_library": {
+    "version": "Synthetic-1",
+    "source": "Training only",
+    "terms": [
+      {
+        "term": "example finding",
+        "kind": "Diagnosis",
+        "code": "DEMO-A"
+      },
+      {
+        "term": "example medicine",
+        "kind": "Medication",
+        "code": "DEMO-M"
+      }
+    ]
+  },
+  "iq_chart": {
+    "source": "CHART-1",
+    "claim": "DEMO",
+    "body": "Assessment: example finding.\nHistory: no example finding.\nMedications: example medicine."
+  },
+  "plan_load": {
+    "plan": "Sample-Plan",
+    "period": "2025",
+    "segment": "Medicare Advantage",
+    "versions": "illustrative-only",
+    "benchmark": 7800,
+    "benchmark_source": "Demo-reference",
+    "members": [
+      {
+        "key": "M1",
+        "provider": "GROUP1",
+        "seen": false,
+        "prior": [
+          "A"
+        ],
+        "current": [],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 12500,
+          "Blend 1": 12500,
+          "Blend 2": 12500,
+          "V28": 12500
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 1,
+        "observations": 10
+      },
+      {
+        "key": "M2",
+        "provider": "GROUP1",
+        "seen": false,
+        "prior": [
+          "A"
+        ],
+        "current": [],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 12500,
+          "Blend 1": 12500,
+          "Blend 2": 12500,
+          "V28": 12500
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 1,
+        "observations": 10
+      },
+      {
+        "key": "M3",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 12500,
+          "Blend 1": 12500,
+          "Blend 2": 12500,
+          "V28": 12500
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M4",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M5",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M6",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Gap"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M7",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M8",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M9",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M10",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M11",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      },
+      {
+        "key": "M12",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [
+          "A"
+        ],
+        "current": [
+          "A"
+        ],
+        "measures": {
+          "DEMO-Q": "Met"
+        },
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 9800
+        },
+        "opportunity": {
+          "V24": 0,
+          "Blend 1": 0,
+          "Blend 2": 0,
+          "V28": 0
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 0,
+        "observations": 10
+      }
+    ]
+  }
+}

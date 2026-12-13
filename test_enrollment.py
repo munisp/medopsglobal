@@ -79,6 +79,13 @@ class Enrollment(unittest.TestCase):
         with self.assertRaises(ValueError):
             en.verify()
 
+    def test_optional_alias(self):
+        del self.record["payer"]["submittedPayerIdOrAlias"]
+        self.assertEqual(en.verify()["835"], "LIVE")
+        self.directory["payer"].update(aliases=["ABC"], primaryPayerId="new")
+        with self.assertRaises(ValueError):
+            en.verify()
+
     def test_provider(self):
         row = ["NM1", "85", "2", "Practice", "", "", "", "", "XX", "1234567893"]
         self.assertEqual(en.verify("837P", [row]), {"837P": "LIVE"})

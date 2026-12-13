@@ -1,4 +1,5 @@
-import os, subprocess, tempfile, time
+import os, subprocess, tempfile, time, json
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
@@ -32,6 +33,22 @@ with sync_playwright() as p:
                     page.locator(
                         "[data-act=" + k + "], [data-op=" + k + "]"
                     ).first.click()
+                    page.wait_for_selector("dialog[open]")
+                    if k == "iq_code":
+                        original = json.loads(
+                            Path("web/review-examples.json").read_text()
+                        )["iq_chart"]
+                        original["claim"] = page.evaluate(
+                            "state.suite.intelligence.charts[0].claim"
+                        )
+                        page.locator("dialog input[type=file]").set_input_files(
+                            dict(
+                                name="original.json",
+                                mimeType="application/json",
+                                buffer=json.dumps(original).encode(),
+                            )
+                        )
+                        page.wait_for_selector("text=Source digest verified")
                     for el, x in zip(
                         page.locator("dialog label :is(input,textarea,select)").all(),
                         values,
@@ -128,6 +145,26 @@ with sync_playwright() as p:
                 page.wait_for_selector("text=1 of 20 visits")
                 tab("Audit")
                 page.wait_for_selector("text=$130.00 gap")
+                tab("Charts")
+                act("iq_library")
+                act("iq_publish", "REV-001", "Verified")
+                act("iq_chart", "Retrospective", "2025-01-01", "Matched")
+                page.wait_for_selector("text=3 spans")
+                act("iq_code", "No change", "C1", '["Supported","Context","Context"]')
+                act("iq_validate", "Verify", "V1")
+                act("iq_sample", "Mock RADV", "1", "A1")
+                act("iq_audit", "Supported", "A2")
+                page.wait_for_selector("text=Mock RADV · Supported")
+                tab("Population")
+                act("plan_load")
+                act("plan_review", "P1", "Verified")
+                page.wait_for_selector("text=6 of 12 met")
+                act("plan_follow", "M1", "Do not contact", "F1")
+                page.wait_for_selector("text=Suppressed")
+                tab("Outreach")
+                act("lead_add", "Demo Clinic", "Practice", "Test")
+                act("lead_step", "Contacted", "2099-01-01", "Intro")
+                page.wait_for_selector("text=Demo Clinic · Contacted")
                 tab("Reliability")
                 page.wait_for_selector("text=Configured mode · shadow")
                 page.wait_for_selector("text=99.95%")

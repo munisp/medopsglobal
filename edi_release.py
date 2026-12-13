@@ -1,5 +1,6 @@
 """Offline approval is issued by a separate release authority."""
 
+import certification
 import json, os, base64, re, datetime as dt
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -19,6 +20,7 @@ def verify(pin, now=None):
         key.verify(base64.b64decode(e["EDI_SIGNATURE"], validate=True), payload)
         p = json.loads(payload)
         start, end = map(dt.date.fromisoformat, (p["issued"], p["expires"]))
+        certification.validate(p["payer_matrix"], start, end)
         check(start <= now < end and (end - start).days <= 90)
         check(
             p["route"] == pin
@@ -82,6 +84,7 @@ def verify(pin, now=None):
         }.items():
             if kind in e["EDI_GUIDES"].split(","):
                 check(set(required.split()) <= systems)
+        return p
     except Exception:
         raise ValueError("Live EDI approval missing, invalid or expired") from None
 
@@ -96,7 +99,9 @@ def candidate(folder):
         "Incomplete acceptance package",
     )
     d = json.loads((Path(folder) / "acceptance.json").read_text())
+    records = certification.collect(folder, today)
     return dict(
+        payer_matrix=records,
         route=exchange.route(),
         image=e["IMAGE"],
         target=e["PUBLIC_URL"],
@@ -107,6 +112,7 @@ def candidate(folder):
         expires=min(
             [str(today + dt.timedelta(days=90))]
             + [d["records"][g]["expires"] for g in commission.GATES]
+            + [rec["expires"] for rec in records.values()]
         ),
         evidence={g: d["records"][g]["sha256"] for g in GATES},
     )
