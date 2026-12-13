@@ -23,3 +23,24 @@ jobs:
       - run: python -m playwright install --with-deps chromium && python browser_check.py
       - run: for f in deploy/*.sh; do bash -n "$f"; done
       - run: if python commission.py /nonexistent; then exit 1; else test "$?" = 2; fi
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install verified disposable ledger replica
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --max-time 90 -o tb.zip https://github.com/tigerbeetle/tigerbeetle/releases/download/0.18.1/tigerbeetle-x86_64-linux.zip
+          echo '9e8f2cd6e0e4b80a846caf73ec3e881cc3dae92f1196e136caab358124d29a49  tb.zip' | sha256sum --check
+          unzip -q tb.zip -d ledger-bin
+          chmod +x ledger-bin/tigerbeetle
+          echo "$RUNNER_TEMP/ledger-bin" >> "$GITHUB_PATH"
+      - run: python -m pip install -r requirements.txt tigerbeetle==0.18.1
+      - run: deploy/ledger-check.sh
