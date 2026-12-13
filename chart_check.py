@@ -65,7 +65,7 @@ rendered = subprocess.check_output(
     edition
     + [
         "--set",
-        "ediCatalogClaim=edi-codes,iqAuthority=iq-public,filingClaim=protected-filings,filingConfig=filing-public,medicationClaim=medications,medicationTenant=demo,medicationDigest=fixture",
+        "ediCatalogClaim=edi-codes,iqAuthority=iq-public,advisorSecret=advisor-config,advisorClaim=advisor-data,pushSecret=push-keys,apiServiceAccount=inference,workerServiceAccount=delivery,filingClaim=protected-filings,filingConfig=filing-public,medicationClaim=medications,medicationTenant=demo,medicationDigest=fixture",
     ]
 )
 seen = set()
@@ -77,6 +77,8 @@ for obj in yaml.safe_load_all(rendered):
     seen.add(role)
     container0 = obj["spec"]["template"]["spec"]["containers"][0]
     names = {x["name"] for x in container0["env"]}
+    assert ("MEDOPS_AI_DIR" in names) == (role == "api")
+    assert ("APNS_KEY_FILE" in names) == (role == "worker")
     assert ("MEDOPS_FILING_ROOT" in names) == (role == "api")
     assert ("MEDOPS_RECEIPT_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_MEDICATION_FILE" in names) == (role == "api")
@@ -84,6 +86,12 @@ for obj in yaml.safe_load_all(rendered):
     assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
     assert ("MEDOPS_SLO_FILE" in names) == (role == "worker")
     pod = obj["spec"]["template"]["spec"]
+    assert pod.get("serviceAccountName") == {
+        "api": "inference",
+        "worker": "delivery",
+    }.get(role)
+    assert ("APNS_KEY_FILE" in names) == (role == "worker")
+    assert ("MEDOPS_AI_DIR" in names) == (role == "api")
     container = pod["containers"][0]
     enabled = role in ("api", "worker")
     assert ({"secretRef": {"name": "edi-private"}} in container["envFrom"]) == enabled

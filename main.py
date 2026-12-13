@@ -8,7 +8,7 @@ import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
-import experience, notifications
+import experience, notifications, decision_support, readiness_ai
 import access, billing, agents, specialist, requests
 
 app = Flask(__name__, static_folder=None)
@@ -61,6 +61,9 @@ with db() as q:
     integrations.init(q)
     stream.init(q)
     experience.init(q)
+    q(
+        "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
+    )
     exchange.init(q)
 
 
@@ -156,6 +159,13 @@ def today():
 
 
 def change(tenant, actor, action=None, p=None, rev=None, key=None):
+    if action is None:
+        with db() as q:
+            snapshot = q(
+                "SELECT rev,body FROM spaces WHERE tenant=?", (tenant,)
+            ).fetchone()
+        if snapshot:
+            return json.loads(snapshot[1]), snapshot[0]
     with db() as q:
         q(
             "INSERT INTO spaces VALUES (?,0,?) ON CONFLICT DO NOTHING",
@@ -213,6 +223,10 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
+                if action == "share_claim" and not readiness_ai.registered(
+                    tenant, p["subject"], p["role"], today()
+                ):
+                    raise ValueError("Portal directory approval required")
                 if action in experience.ACTIONS:
                     experience.apply(s, action, p, actor, today())
                 elif action in regulatory.ACTIONS:
@@ -795,8 +809,11 @@ def mobile_overview():
     result = dict(
         demo=not issuer,
         revision=revision,
+        native_push="admin" in roles
+        and os.getenv("MEDOPS_NATIVE_PUSH") == "enabled"
+        and not os.getenv("MEDOPS_PILOT"),
         day=str(day),
-        metrics=d.view(s, day, False)["metrics"],
+        metrics=d.metrics(s, active),
         reasons=balances.most_common(),
         statuses=statuses.most_common(),
     )
@@ -914,6 +931,11 @@ experience.install(
     change,
     lambda: today(),
     products_for,
+)
+
+
+decision_support.install(
+    app, db, lambda: identity(), change, lambda: today(), products_for
 )
 
 

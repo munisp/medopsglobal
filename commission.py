@@ -330,6 +330,13 @@ def check(folder, online):
         )
     except (KeyError, TypeError, ValueError, OSError):
         errors.append("Acceptance manifest unavailable")
+    if e.get("MEDOPS_FULL_EXPERIENCE") == "enabled":
+        import readiness_ai
+
+        errors.extend(
+            "Missing release evidence for " + gate
+            for gate in readiness_ai.check(e.get("AUTOMATION_TENANT", ""), now)
+        )
     if online and not errors:
         try:
             errors.extend(launch.installed(folder, now))

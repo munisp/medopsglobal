@@ -30,7 +30,7 @@ An operator can escalate an open claim. Under **Alerts**, an administrator ackno
 
 The PWA supports opt-in Web Push for administrators over HTTPS. Configure MEDOPS_VAPID_PUBLIC on the API and MEDOPS_VAPID_PRIVATE plus MEDOPS_VAPID_CONTACT on the scheduled dispatch worker. Use matching VAPID keys, an approved mailto contact and protected storage for keys and subscription endpoints. The API accepts Google, Mozilla and Apple Web Push hosts listed in notifications.py. Confirm the target browser's push service before enabling. Renew opt-in every seven days and disable before returning a shared device.
 
-A new deadline flag, escalation or portal request queues a generic notification. The worker checks queued work during sweep, retries with backoff up to five attempts and retires missing subscriptions. Monitor push_work entries with attempts equal to five. Provision retention and operational cleanup. No clinical detail or identifier appears in a notification. Subscription expiry can outlast a staff role change. Access to the actual case always requires sign-in. Native APNs and FCM registration are outside this browser channel.
+A new deadline flag, escalation or portal request queues a generic notification. The worker checks queued work during sweep, retries with backoff up to five attempts and retires missing subscriptions. Monitor push_work entries with attempts equal to five. Provision retention and operational cleanup. No clinical detail or identifier appears in a notification. Subscription expiry can outlast a staff role change. Access to the actual case always requires sign-in. See [native APNs and FCM setup](AI-RELEASE.md) for the separate mobile opt-in.
 
 ## Separate portals
 

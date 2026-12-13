@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
+  Platform,
   Alert,
   TextInput,
   Linking,
@@ -13,6 +14,8 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import * as Auth from "expo-auth-session";
+import * as Device from "expo-device";
+import * as Notifications from "expo-notifications";
 import * as Crypto from "expo-crypto";
 import * as Browser from "expo-web-browser";
 
@@ -310,6 +313,80 @@ function Worklist({ session, demo }) {
   );
 }
 
+async function requestPermission(session) {
+  session.requestingPermission = true;
+  try {
+    return await Notifications.requestPermissionsAsync();
+  } finally {
+    session.requestingPermission = false;
+  }
+}
+
+function Delivery({ session }) {
+  const [message, setMessage] = useState(
+    "Generic alerts only. Renew every seven days.",
+  );
+  const [saving, setSaving] = useState(false);
+  async function enroll(enable) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (!Device.isDevice) throw Error();
+      if (Platform.OS === "android")
+        await Notifications.setNotificationChannelAsync("operations", {
+          name: "Operations",
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
+      if (enable && !(await requestPermission(session)).granted)
+        throw Error();
+      if (!session.current) throw Error();
+      const device = await Notifications.getDevicePushTokenAsync();
+      if (!session.current) throw Error();
+      const response = await fetch(origin + "/mobile/device", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session.current,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          enable,
+          subscription: {
+            provider: Platform.OS === "ios" ? "apns" : "fcm",
+            token: device.data,
+          },
+        }),
+      });
+      if (!response.ok) throw Error();
+      setMessage(
+        enable ? "Device enrolled for seven days." : "Device removed.",
+      );
+    } catch {
+      setMessage("Check device permissions, sign-in and push configuration.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <View style={s.card}>
+      <Text style={s.logo}>Device alerts</Text>
+      <Text style={s.body} accessibilityLiveRegion="polite">
+        {message}
+      </Text>
+      <View style={s.line}>
+        <Button
+          title="Enable or renew"
+          onPress={() => enroll(true)}
+          disabled={saving}
+        />
+        <Button
+          title="Disable"
+          onPress={() => enroll(false)}
+          disabled={saving}
+        />
+      </View>
+    </View>
+  );
+}
 function Summary({ session, data, reload, busy, quit, stamp }) {
   const [tab, setTab] = useState("Revenue");
   const reviews = tab === "Reviews" && data.reviews;
@@ -398,6 +475,7 @@ function Summary({ session, data, reload, busy, quit, stamp }) {
       )}
       {!data.demo && (
         <>
+          {data.native_push && <Delivery session={session} />}
           <Button title="Refresh" onPress={reload} disabled={busy} />
           <Button
             title="Open full workspace in browser"
@@ -426,6 +504,7 @@ function Session() {
   }
   useEffect(() => {
     const listener = AppState.addEventListener("change", (v) => {
+      if (v === "inactive" && session.requestingPermission) return;
       if (v !== "active" && session.current) lock();
     });
     return () => listener.remove();

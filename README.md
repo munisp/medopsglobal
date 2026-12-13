@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Recovery intelligence and release guide](docs/AI-RELEASE.md) · [Advisor preview](docs/Advisor.png)
+
 [Insights, alerts and external portals](docs/EXPERIENCE.md) · [Analytics preview](docs/Insights.png) · [Patient preview](docs/Patient.png)
 
 [Dashboards, PWA and native app](docs/WORKSPACE.md) · [Desktop preview](docs/Overview.png) · [Phone preview](docs/Phone.png)

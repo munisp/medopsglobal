@@ -4,7 +4,7 @@ import time, json, uuid, os, hashlib, base64
 from urllib.parse import urlsplit
 from flask import request, abort
 from common import require
-import requests
+import requests, native_push
 
 
 def init(q):
@@ -37,19 +37,36 @@ def validate(p):
 
 
 def install(app, db, staff):
+    @app.post("/mobile/device")
     @app.post("/push-device")
     def push_device():
         tenant, actor, roles = staff()
+        native = request.path == "/mobile/device"
         if (
             "admin" not in roles
-            or not os.getenv("MEDOPS_VAPID_PUBLIC")
+            or (not native and not os.getenv("MEDOPS_VAPID_PUBLIC"))
+            or (
+                native
+                and (
+                    os.getenv("MEDOPS_NATIVE_PUSH") != "enabled"
+                    or os.getenv("MEDOPS_PILOT")
+                )
+            )
             or not os.getenv("OIDC_ISSUER")
         ):
             abort(403)
         try:
             p = request.get_json()
-            subscription = validate(p["subscription"])
-            key = hashlib.sha256(subscription["endpoint"].encode()).hexdigest()
+            subscription = (native_push.validate if native else validate)(
+                p["subscription"]
+            )
+            key = hashlib.sha256(
+                (
+                    subscription["provider"] + ":" + subscription["token"]
+                    if native
+                    else subscription["endpoint"]
+                ).encode()
+            ).hexdigest()
         except (ValueError, TypeError, KeyError, AttributeError):
             abort(400)
         with db() as q:
@@ -85,7 +102,10 @@ class Transport(requests.Session):
 
 def drain(db):
     if (
-        not os.getenv("MEDOPS_VAPID_PRIVATE")
+        (
+            not os.getenv("MEDOPS_VAPID_PRIVATE")
+            and os.getenv("MEDOPS_NATIVE_PUSH") != "enabled"
+        )
         or os.getenv("MEDOPS_PILOT")
         or not os.getenv("OIDC_ISSUER")
     ):
@@ -108,17 +128,27 @@ def drain(db):
             ).rowcount:
                 continue
         try:
-            with Transport() as session:
-                response = webpush(
-                    subscription_info=validate(json.loads(source)),
-                    data="Review the MedOps workspace",
-                    vapid_private_key=os.environ["MEDOPS_VAPID_PRIVATE"],
-                    vapid_claims={"sub": os.environ["MEDOPS_VAPID_CONTACT"]},
-                    ttl=300,
-                    timeout=5,
-                    requests_session=session,
-                )
-                status = response.status_code
+            p = json.loads(source)
+            if "provider" in p:
+                if os.getenv(
+                    "MEDOPS_NATIVE_PUSH"
+                ) != "enabled" or not native_push.configured(p["provider"]):
+                    continue
+                status = native_push.deliver(p)
+            else:
+                if not os.getenv("MEDOPS_VAPID_PRIVATE"):
+                    continue
+                with Transport() as session:
+                    response = webpush(
+                        subscription_info=validate(json.loads(source)),
+                        data="Review the MedOps workspace",
+                        vapid_private_key=os.environ["MEDOPS_VAPID_PRIVATE"],
+                        vapid_claims={"sub": os.environ["MEDOPS_VAPID_CONTACT"]},
+                        ttl=300,
+                        timeout=5,
+                        requests_session=session,
+                    )
+                    status = response.status_code
         except Exception as e:
             status = getattr(getattr(e, "response", None), "status_code", 0)
         with db() as q:

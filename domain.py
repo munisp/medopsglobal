@@ -111,6 +111,7 @@ def apply(s, a, p, t):
             dict(
                 id=uid(),
                 name=name,
+                opened=str(t),
                 payer=text(p, "payer"),
                 specialty=specialty(p.get("specialty", "Unclassified")),
                 amount=cents(p, "amount"),
@@ -206,9 +207,8 @@ def view(s, t, connected=False):
     for r in s["items"]:
         days = (dt.date.fromisoformat(r["due"]) - t).days
         left = r["amount"] - r["paid"]
-        score = engine(
-            [left, days], min(left // 10000, 40) + max(0, min(60, 60 - days * 5))
-        )
+        # Mirror engine.rs in the bulk view without spawning a process per claim.
+        score = min(left // 10000, 40) + max(0, min(60, 60 - days * 5))
         actions = {
             "Investigate": ["prepare", "triage"] + (["confirm"] if "note" in r else []),
             "Review": ["approve", "prepare"],
@@ -216,11 +216,11 @@ def view(s, t, connected=False):
             "Filed": [],
             "Closed": [],
         }[r["state"]]
-        if r in active:
+        if r["state"] != "Closed":
             actions += ["payment", "note", "close"]
         if any(not x.get("reversed") for x in r.get("postings", [])):
             actions.append("reverse")
-        if r in active and any(
+        if r["state"] != "Closed" and any(
             x["claim"] == r["name"]
             and x.get("receipt")
             and x["review"] == "verify payment allocation"
@@ -282,11 +282,15 @@ def view(s, t, connected=False):
         )
     return dict(
         remittance=s.get("remittance", []),
-        metrics=[
-            ["Open claims", len(active)],
-            ["Outstanding", money(sum(r["amount"] - r["paid"] for r in active))],
-            ["Due ≤ 3 days", sum(r["flag"] for r in active)],
-            ["Recovered", money(sum(r["paid"] for r in s["items"]))],
-        ],
+        metrics=metrics(s, active),
         rows=sorted(rows, key=lambda r: -r["score"]),
     )
+
+
+def metrics(s, active):
+    return [
+        ["Open claims", len(active)],
+        ["Outstanding", money(sum(r["amount"] - r["paid"] for r in active))],
+        ["Due ≤ 3 days", sum(r["flag"] for r in active)],
+        ["Recovered", money(sum(r["paid"] for r in s["items"]))],
+    ]

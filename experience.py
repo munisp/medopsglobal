@@ -6,7 +6,7 @@ from collections import Counter
 from flask import abort, request, jsonify
 from common import find, require, text, date
 import requests
-import notifications
+import notifications, model_router, readiness_ai
 
 EXTERNAL = {
     "patient": "Request a callback",
@@ -262,7 +262,20 @@ def intent(prompt, previous):
         "Ask about claim counts, balances, fees or billed amounts.",
     )
     provider = "Local rules"
-    if os.getenv("MEDOPS_ANALYTICS_MODEL") == "enabled" and os.getenv("MODEL_URL"):
+    if model_router.routes():
+        result, votes = model_router.language_report(clean, report, GROUPS, VALUES)
+        if result:
+            return dict(
+                spec=result,
+                source="Consensus · "
+                + ", ".join(v["provider"] for v in votes if v["state"] == "agreed"),
+            )
+        provider = "No majority · local fallback"
+    if (
+        not model_router.routes()
+        and os.getenv("MEDOPS_ANALYTICS_MODEL") == "enabled"
+        and os.getenv("MODEL_URL")
+    ):
         try:
             url = os.environ["MODEL_URL"].rstrip("/")
             require(url.startswith("https://"))
@@ -411,6 +424,8 @@ def install(app, db, staff, external, change, today, enabled):
         if role not in EXTERNAL:
             abort(404)
         tenant, actor, roles = external(role)
+        if not readiness_ai.registered(tenant, actor, role, today()):
+            abort(403)
         if "Revenue" not in enabled(tenant):
             abort(403)
         s, n = change(tenant, actor)

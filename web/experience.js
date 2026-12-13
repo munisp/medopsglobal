@@ -645,6 +645,7 @@
           x.alerts.length +
           x.shares.filter((g) => g.pending).length);
       if (tab === "Insights") insights();
+      if (tab === "Advisor") showAdvisor();
       if (tab === "Map") map();
       if (tab === "Sharing") sharing();
       if (tab === "Alerts") alerts();
