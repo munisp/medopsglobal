@@ -9,3 +9,4 @@
 #workspace .summary{background:#e0f3ee;padding:15px;border-radius:10px;color:#00564c;font-weight:600}
 @media(max-width:650px){#products button{padding:8px 7px}main{margin-top:16px}}
 .targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}.targets .suiteRow{margin-bottom:0}
+#workspace details{margin:0 0 16px;overflow-wrap:anywhere}#workspace details pre{white-space:pre-wrap;overflow-wrap:anywhere}#workspace summary{cursor:pointer;color:#006961}

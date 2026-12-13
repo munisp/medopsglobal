@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Specialty review, practice onboarding and six synthetic examples](docs/SPECIALTIES.md)
+
 [Operating modes, reliability targets and promotion runbook](docs/SUPERVISOR.md)
 
 [Automation controls, reliability testing and pilot scorecard](docs/AUTONOMY.md)

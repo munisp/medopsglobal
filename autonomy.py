@@ -42,6 +42,7 @@ def alerts(q, t, s, today):
         if n:
             counts[role] = counts.get(role, 0) + n
 
+    add("Coding", sum(v["state"] == "Review" for v in s.get("visits", [])))
     for r in s["items"] + s.get("screens", []):
         for x in r.get("requests", []):
             if x["state"] == "review":
@@ -107,6 +108,14 @@ def status(q, t, s, today, now=None):
     checks = reliability.evaluate(d)
     counts = alerts(q, t, s, today)
     reasons = []
+    if os.getenv("MODE") == "deployed":
+        import practice, datetime
+
+        onboarding = practice.dashboard(s, datetime.date.fromisoformat(today))
+        if onboarding.get("missing", True):
+            reasons.append("Practice onboarding incomplete or expired")
+        if onboarding.get("payer") != os.getenv("EDI_PAYER"):
+            reasons.append("Practice payer does not match EDI route")
     if not d:
         reasons.append("Fresh signed measurements required")
     else:

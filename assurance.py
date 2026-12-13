@@ -125,7 +125,8 @@ def import_peer(s, p, t, tenant):
         expiry = dt.date.fromisoformat(data["expires"])
         require(end <= t < expiry <= end + dt.timedelta(days=366))
         require(
-            data["specialty"] in ("Orthopedics", "Rehabilitation", "Sports medicine")
+            data["specialty"]
+            in ("Physical therapy", "Orthopedics", "Rehabilitation", "Sports medicine")
         )
         require(
             all(type(data[k]) is int for k in ("organizations", "cases", "rate_bps"))

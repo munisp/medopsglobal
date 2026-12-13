@@ -24,7 +24,7 @@ Benchmarks → Import approved benchmark accepts a JSON envelope with base64 pay
 {"audience":"example","approved":true,"metric":"net_recovery_90d","specialty":"Orthopedics","end":"2026-10-01","expires":"2027-01-01","organizations":8,"cases":950,"rate_bps":5200}
 ```
 
-Other specialty choices are Rehabilitation and Sports medicine. Minimums of five organizations and 100 cases are product defaults, not a finding of de-identification. Require independent privacy review, rights to use the data, consistent case definitions, appropriate suppression and governance before importing. The app does not send any tenant data to peers.
+Other specialty choices are Physical therapy, Rehabilitation and Sports medicine. Minimums of five organizations and 100 cases are product defaults, not a finding of de-identification. Require independent privacy review, rights to use the data, consistent case definitions, appropriate suppression and governance before importing. The app does not send any tenant data to peers.
 
 ## Validation and commercial pilot
 

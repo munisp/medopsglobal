@@ -6,6 +6,21 @@ def tasks(s, t):
     import autonomy
 
     yield from autonomy.recommendations(s, t)
+    for v in s.get("visits", []):
+        if v["state"] != "Review":
+            continue
+        disc = v["data"]["discipline"]
+        focus = {
+            "PT": "Reconcile timed units, authorization and plan certification.",
+            "OT": "Review assistant records and shared benefits.",
+            "SLP": "Verify treatment documentation and benefit usage.",
+            "IRF": "Confirm the stay assessment, grouping and external pricing.",
+            "Sports": "Check injury evidence, payer order and equipment records.",
+            "Ortho": "Verify the surgical period, laterality, modifiers and implant costs.",
+        }
+        yield v["id"], disc + " review", dict(
+            next=focus[disc], stage="Review", reason="Specialty", revision=v["profile"]
+        )
     for r in s["items"]:
         if r["state"] == "Closed":
             continue

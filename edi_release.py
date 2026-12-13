@@ -5,7 +5,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from x12 import check
 
-GATES = "licensing companion_guides clearinghouse enrollment payer_testing independent_privacy independent_security disaster_recovery eft pilot".split()
+GATES = "licensing companion_guides clearinghouse enrollment payer_testing independent_privacy independent_security disaster_recovery eft pilot specialty_validation".split()
 
 
 def verify(pin, now=None):

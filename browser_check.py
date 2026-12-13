@@ -96,7 +96,7 @@ with sync_playwright() as p:
                     "TEST-VISIT",
                     "Sample Plan",
                     "TEST1",
-                    "Rehab",
+                    "Rehabilitation",
                     "2025-01-01",
                     "2",
                     "Verified",
@@ -112,6 +112,22 @@ with sync_playwright() as p:
                 assert page.evaluate(
                     "document.documentElement.scrollWidth<=innerWidth+1"
                 )
+                tab("Practice")
+                act("practice_setup", "Demo Group", "#006961", "Demo", "REF1")
+                page.wait_for_selector("text=10 outstanding checks")
+                act("practice_evidence", "Coding", "REF2", "2099-01-01")
+                act("practice_sign", "REF3", "Verified")
+                page.wait_for_selector("text=9 outstanding checks")
+                tab("Specialties")
+                act("publish_rule")
+                act("profile_add")
+                act("profile_accept", "SYN-1", "Verified")
+                act("episode_add")
+                act("visit_add")
+                act("visit_accept", "SYN-2", "Verified")
+                page.wait_for_selector("text=1 of 20 visits")
+                tab("Audit")
+                page.wait_for_selector("text=$130.00 gap")
                 tab("Reliability")
                 page.wait_for_selector("text=Configured mode · shadow")
                 page.wait_for_selector("text=99.95%")

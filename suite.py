@@ -4,30 +4,38 @@ import datetime as dt
 import os, json, re, math
 from collections import defaultdict, Counter
 from common import text, require, cents, date, uid, find, money
-import domain, payer, contracts, assurance
+import domain, payer, contracts, assurance, specialties, practice
 
-ADMIN = {
-    "policy_review",
-    "publish_rule",
-    "audit_open",
-    "fee_terms",
-    "fee_issue",
-    "follow_schedule",
-    "auth_send",
-    "auth_review",
-    "auth_retry",
-    "auth_cancel",
-    "auth_resolve",
-    "audit_refresh",
-}
-ACTIONS = ADMIN | {
-    "screen",
-    "audit_batch",
-    "team_appeal",
-    "auth_record",
-    "outcome",
-    "rescreen",
-}
+ADMIN = (
+    practice.ACTIONS
+    | specialties.ADMIN
+    | {
+        "policy_review",
+        "publish_rule",
+        "audit_open",
+        "fee_terms",
+        "fee_issue",
+        "follow_schedule",
+        "auth_send",
+        "auth_review",
+        "auth_retry",
+        "auth_cancel",
+        "auth_resolve",
+        "audit_refresh",
+    }
+)
+ACTIONS = (
+    ADMIN
+    | specialties.ACTIONS
+    | {
+        "screen",
+        "audit_batch",
+        "team_appeal",
+        "auth_record",
+        "outcome",
+        "rescreen",
+    }
+)
 PLANS = {
     "Starter": (499, 1500),
     "Professional": (1500, 1200),
@@ -179,7 +187,11 @@ def tick(s, t, tenant, enabled):
     return changed
 
 
-def apply(s, a, p, t, actor, tenant, live):
+def apply(s, a, p, t, actor, tenant, live, *, reviewed=False):
+    if a in practice.ACTIONS:
+        return practice.apply(s, a, p, t, actor, live)
+    if a in specialties.ACTIONS:
+        return specialties.apply(s, a, p, t, actor, tenant, live)
     today = str(t)
     if a == "policy_review":
         x = find(s.get("proposals", []), p)
@@ -236,7 +248,7 @@ def apply(s, a, p, t, actor, tenant, live):
             payer=text(p, "payer"),
             procedure=code(p),
             service=str(date(p, "service")),
-            specialty=text(p, "specialty"),
+            specialty=specialties.specialty(text(p, "specialty")),
             units=units(p),
             eligibility=text(p, "eligibility"),
             records=text(p, "records"),
@@ -363,6 +375,8 @@ def apply(s, a, p, t, actor, tenant, live):
                 id=uid(),
                 name=text(line, "name"),
                 payer=text(line, "payer"),
+                factors=line["factors"] if reviewed else {},
+                specialty=specialties.specialty(line.get("specialty", "Unclassified")),
                 procedure=code(line),
                 service=str(date(line, "service")),
                 units=units(line),
@@ -407,6 +421,7 @@ def apply(s, a, p, t, actor, tenant, live):
                 p,
                 name=item["name"],
                 payer=item["payer"],
+                specialty=item.get("specialty", "Unclassified"),
                 reason="Underpayment",
                 amount=f'{item["gap"]/100:.2f}',
             ),
@@ -415,6 +430,9 @@ def apply(s, a, p, t, actor, tenant, live):
         claim = s["items"][-1]
         item.update(claim=claim["id"], reviewer=actor)
         claim["audit"] = item["id"]
+        for k in ("episode", "visit", "profile"):
+            if k in item:
+                claim[k] = item[k]
         return
     r = find(s["items"], p)
     require(not payer.pending(r), "Reconcile pending request first")
@@ -422,6 +440,11 @@ def apply(s, a, p, t, actor, tenant, live):
         from specialist import appeal_sections
 
         facts = appeal_sections(r, p)
+        if r.get("specialty", "Unclassified") != "Unclassified":
+            facts.append(("Service specialty", r["specialty"]))
+        if "profile" in r:
+            cfg = find(s["profiles"], {"id": r["profile"]})
+            facts.append(("Rule reference", cfg["source"] + " / " + cfg["version"]))
         if r.get("audit"):
             x = find(s["audits"], {"id": r["audit"]})
             require(
@@ -511,7 +534,7 @@ def dashboard(s, t, tenant):
     cohorts = defaultdict(Counter)
     claims = []
     for r in s["items"]:
-        b = cohorts[r["payer"], r["reason"]]
+        b = cohorts[r["payer"], r["reason"], r.get("specialty", "Unclassified")]
         b.update(
             cases=1,
             disputed=r["amount"],
@@ -523,7 +546,9 @@ def dashboard(s, t, tenant):
             dict(
                 id=r["id"],
                 name=r["name"],
+                specialty=r.get("specialty", "Unclassified"),
                 payer=r["payer"],
+                manual_review=not r.get("visit") and r["state"] == "Review",
                 status=r["state"],
                 open=r["amount"] - r["paid"],
                 owner=r["owner"],
@@ -550,6 +575,7 @@ def dashboard(s, t, tenant):
             dict(
                 id=r["id"],
                 name=r["name"],
+                specialty=r.get("specialty", "Unclassified"),
                 service=r["service"],
                 payer=r["payer"],
                 procedure=r["procedure"],
@@ -566,6 +592,8 @@ def dashboard(s, t, tenant):
             )
         )
     return dict(
+        practice=practice.dashboard(s, t),
+        specialty=specialties.dashboard(s),
         claims=claims,
         screens=screenings,
         proposals=[x for x in s.get("proposals", []) if not x.get("result")],
@@ -580,7 +608,8 @@ def dashboard(s, t, tenant):
             for r in s.get("audits", [])
         ],
         benchmarks=[
-            dict(payer=k[0], reason=k[1], **v) for k, v in sorted(cohorts.items())
+            dict(payer=k[0], reason=k[1], specialty=k[2], **v)
+            for k, v in sorted(cohorts.items())
         ],
         assurance=assurance.report(s, t),
         integrations=directory(tenant),
@@ -627,9 +656,11 @@ def poll_policies(change):
         and isinstance(payload["rules"], list)
         and len(payload["rules"]) <= 100
     )
-    if not payload["rules"]:
+    profiles = payload.get("profiles", [])
+    require(isinstance(profiles, list) and len(profiles) <= 25)
+    if not payload["rules"] and not profiles:
         return
-    batch = json.dumps(payload["rules"], sort_keys=True)
+    batch = json.dumps(dict(rules=payload["rules"], profiles=profiles), sort_keys=True)
     change(
         tenant,
         "policy-feed",
@@ -641,6 +672,26 @@ def poll_policies(change):
 
 def ingest(s, p, t):
     batch = json.loads(p["batch"])
+    if isinstance(batch, dict):
+        for profile in batch["profiles"]:
+            proposal = {}
+            specialties.add_profile(proposal, profile, "policy-feed")
+            entry = proposal["profiles"][0]
+            old = next(
+                (
+                    x
+                    for x in s.get("profiles", [])
+                    if all(x[k] == entry[k] for k in ("payer", "specialty", "version"))
+                ),
+                None,
+            )
+            require(
+                not old or old["digest"] == entry["digest"],
+                "Specialty version conflict",
+            )
+            if not old:
+                s.setdefault("profiles", []).append(entry)
+        batch = batch["rules"]
     pending = s.setdefault("proposals", [])
     for row in batch:
         require(

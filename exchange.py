@@ -202,7 +202,12 @@ def transmit(uid, kind, raw, pin):
             check(
                 all(
                     proof.get(k) is True
-                    for k in ("ncci", "medicalNecessity", "payerEdits")
+                    for k in (
+                        "ncci",
+                        "medicalNecessity",
+                        "payerEdits",
+                        "specialtyReview",
+                    )
                 )
             )
     try:

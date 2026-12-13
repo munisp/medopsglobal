@@ -1,0 +1,460 @@
+{
+  "PT": {
+    "publish_rule": {
+      "payer": "Demo PT",
+      "procedure": "DEMOPT",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1"
+    },
+    "profile_add": {
+      "payer": "Demo PT",
+      "specialty": "Physical therapy",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOPT": {
+          "kind": "therapy",
+          "timed": true,
+          "limit": 4,
+          "modifiers": [
+            "GP"
+          ],
+          "global_days": 0
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-PT",
+      "payer": "Demo PT",
+      "specialty": "Physical therapy",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "PT": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-PT",
+      "service": "2026-01-01",
+      "discipline": "PT",
+      "records": {
+        "plan": "REF-0",
+        "necessity": "REF-1",
+        "note": "REF-2"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOPT",
+          "units": 2,
+          "minutes": 23,
+          "modifiers": [
+            "GP"
+          ],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  },
+  "OT": {
+    "publish_rule": {
+      "payer": "Demo OT",
+      "procedure": "DEMOOT",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1"
+    },
+    "profile_add": {
+      "payer": "Demo OT",
+      "specialty": "Rehabilitation",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOOT": {
+          "kind": "therapy",
+          "timed": true,
+          "limit": 4,
+          "modifiers": [
+            "GO"
+          ],
+          "global_days": 0
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-OT",
+      "payer": "Demo OT",
+      "specialty": "Rehabilitation",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "OT": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-OT",
+      "service": "2026-01-01",
+      "discipline": "OT",
+      "records": {
+        "plan": "REF-0",
+        "necessity": "REF-1",
+        "note": "REF-2"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOOT",
+          "units": 2,
+          "minutes": 23,
+          "modifiers": [
+            "GO"
+          ],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  },
+  "SLP": {
+    "publish_rule": {
+      "payer": "Demo SLP",
+      "procedure": "DEMOSLP",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1"
+    },
+    "profile_add": {
+      "payer": "Demo SLP",
+      "specialty": "Rehabilitation",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOSLP": {
+          "kind": "therapy",
+          "timed": false,
+          "limit": 4,
+          "modifiers": [
+            "GN"
+          ],
+          "global_days": 0
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-SLP",
+      "payer": "Demo SLP",
+      "specialty": "Rehabilitation",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "SLP": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-SLP",
+      "service": "2026-01-01",
+      "discipline": "SLP",
+      "records": {
+        "plan": "REF-0",
+        "necessity": "REF-1",
+        "note": "REF-2"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOSLP",
+          "units": 1,
+          "minutes": 0,
+          "modifiers": [
+            "GN"
+          ],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  },
+  "IRF": {
+    "publish_rule": {
+      "payer": "Demo IRF",
+      "procedure": "DEMOIRF",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1",
+      "method": "Case",
+      "secondary": "10000",
+      "percent": "10000"
+    },
+    "profile_add": {
+      "payer": "Demo IRF",
+      "specialty": "Rehabilitation",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOIRF": {
+          "kind": "inpatient",
+          "timed": false,
+          "limit": 4,
+          "modifiers": [],
+          "global_days": 0
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-IRF",
+      "payer": "Demo IRF",
+      "specialty": "Rehabilitation",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "IRF": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-IRF",
+      "service": "2026-01-01",
+      "discipline": "IRF",
+      "records": {
+        "admission": "REF-0",
+        "assessment": "REF-1",
+        "team": "REF-2",
+        "discharge": "REF-3",
+        "grouping": "REF-4",
+        "stay_pricing": "REF-5"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOIRF",
+          "units": 1,
+          "minutes": 0,
+          "modifiers": [],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  },
+  "Sports": {
+    "publish_rule": {
+      "payer": "Demo Sports",
+      "procedure": "DEMOSPORTS",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1"
+    },
+    "profile_add": {
+      "payer": "Demo Sports",
+      "specialty": "Sports medicine",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOSPORTS": {
+          "kind": "injection",
+          "timed": false,
+          "limit": 4,
+          "modifiers": [],
+          "global_days": 0
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-Sports",
+      "payer": "Demo Sports",
+      "specialty": "Sports medicine",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "Sports": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-Sports",
+      "service": "2026-01-01",
+      "discipline": "Sports",
+      "records": {
+        "injury": "REF-0",
+        "note": "REF-1",
+        "drug": "REF-2",
+        "dose": "REF-3"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOSPORTS",
+          "units": 1,
+          "minutes": 0,
+          "modifiers": [],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  },
+  "Ortho": {
+    "publish_rule": {
+      "payer": "Demo Ortho",
+      "procedure": "DEMOORTHO",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "rate": "100",
+      "units": "4",
+      "auth": "Required",
+      "source": "Synthetic contract",
+      "version": "V1"
+    },
+    "profile_add": {
+      "payer": "Demo Ortho",
+      "specialty": "Orthopedics",
+      "version": "V1",
+      "source": "Synthetic rules",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "timing": "aggregate8",
+      "codes": {
+        "DEMOORTHO": {
+          "kind": "surgery",
+          "timed": false,
+          "limit": 4,
+          "modifiers": [],
+          "global_days": 90
+        }
+      },
+      "pairs": []
+    },
+    "episode_add": {
+      "ref": "EP-Ortho",
+      "payer": "Demo Ortho",
+      "specialty": "Orthopedics",
+      "start": "2025-01-01",
+      "end": "2099-12-31",
+      "units": 40,
+      "visits": 20,
+      "coverage": "Primary",
+      "disciplines": {
+        "Ortho": {
+          "authorization": "AUTH-1",
+          "certified_until": "2027-01-01"
+        }
+      }
+    },
+    "visit_add": {
+      "ref": "VIS-Ortho",
+      "service": "2026-01-01",
+      "discipline": "Ortho",
+      "records": {
+        "operative_or_visit_note": "REF-0",
+        "laterality": "REF-1",
+        "operative_report": "REF-2",
+        "global_history": "REF-3"
+      },
+      "lines": [
+        {
+          "procedure": "DEMOORTHO",
+          "units": 1,
+          "minutes": 0,
+          "modifiers": [],
+          "assistant": false,
+          "bilateral": false,
+          "paid": "60",
+          "responsibility": "10",
+          "other": "0",
+          "balance": "0",
+          "charge": "250"
+        }
+      ]
+    }
+  }
+}

@@ -236,6 +236,13 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                             q, tenant, s, str(today()), action == "follow_schedule"
                         )
                     suite.apply(s, action, p, today(), actor, tenant, bool(issuer))
+                    if action in ("profile_add", "episode_add", "visit_add"):
+                        table = {
+                            "profile_add": "profiles",
+                            "episode_add": "episodes",
+                            "visit_add": "visits",
+                        }[action]
+                        p = dict(id=s[table][-1]["id"])
                     if action in ("publish_rule", "screen", "audit_batch"):
                         records = {
                             "publish_rule": "rules",
@@ -261,6 +268,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         abort(app.response_class("Payment required", status=402))
                     if action in ("approve", "file", "dispatch", "payer_start"):
                         suite.check_contract(s, p)
+                        if issuer:
+                            suite.specialties.hold_unreviewed(s, action, p)
                     if issuer and action in ["approve", "review", "sign"]:
                         row = next(
                             (r for r in s["items"] if r["id"] == p.get("id")), {}
@@ -528,9 +537,13 @@ def api():
                 request.headers["Idempotency-Key"],
             ]
         s, n = change(tenant, actor, *args)
-        return jsonify(
-            **display(s, tenant), rev=n, history=s.get("history", []), demo=not issuer
-        )
+        view = display(s, tenant)
+        if "admin" not in roles:
+            practice = view["suite"]["practice"]
+            view["suite"]["practice"] = {
+                k: v for k, v in practice.items() if k in ("brand", "color")
+            }
+        return jsonify(**view, rev=n, history=s.get("history", []), demo=not issuer)
     except (
         KeyError,
         IndexError,

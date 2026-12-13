@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from common import require
+import specialties
 
 
 def terms(p):
@@ -38,9 +39,30 @@ def price(lines, lookup):
             len({x["id"] for _, _, x in entries}) == 1,
             "Use one case contract for the entire encounter",
         )
+    primary = max(
+        entries, key=lambda e: e[1].get("factors", {}).get("expense_cents", 0)
+    )[1]
     for i, (base, r, x) in enumerate(entries):
         factor = 10000 if i == 0 else (0 if case else x.get("secondary", 10000))
         allowed = (base * factor + 5000) // 10000
+        adj = r.get("factors", {})
+        if adj:
+            require(not case, "Case adjustment requires independent review")
+        if "expense_cents" in adj:
+            component = adj["expense_cents"]
+            require(
+                x.get("method", "Unit") == "Unit"
+                and component <= x["rate"]
+                and x.get("secondary", 10000) == 10000,
+                "Verify component contract before repricing",
+            )
+            reduced = r["units"] - int(r is primary)
+            allowed -= reduced * (
+                component - (component * adj["subsequent_expense_bps"] + 5000) // 10000
+            )
+        for key in ("bilateral_bps", "assistant_bps"):
+            if key in adj:
+                allowed = (allowed * adj[key] + 5000) // 10000
         r.update(
             base=base,
             factor=factor,
@@ -68,7 +90,7 @@ def batch(pending, existing, lookup):
         groups[(bool(key), key or r["id"])].append(r)
     for lines in groups.values():
         require(
-            len({(r["payer"], r["service"]) for r in lines}) == 1,
+            len({(r["payer"], r["service"], r.get("specialty")) for r in lines}) == 1,
             "Check encounter payer and date",
         )
         price(lines, lookup)
@@ -81,13 +103,22 @@ def group(s, x):
 
 
 def stale(s, x, lookup):
-    return any(lookup(r)["id"] != r["contract"] for r in group(s, x))
+    return any(
+        not specialties.current(s, r)
+        or not lookup(r)
+        or lookup(r)["id"] != r["contract"]
+        for r in group(s, x)
+    )
 
 
 def refresh(s, item, actor, lookup):
     lines = group(s, item)
     require(
         not any(r.get("claim") for r in lines), "Review linked claims before repricing"
+    )
+    require(
+        all(specialties.current(s, r) for r in lines),
+        "Specialty rules changed. Escalate for revalidation.",
     )
     require(stale(s, item, lookup))
     for row in lines:

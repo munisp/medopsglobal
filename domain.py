@@ -1,4 +1,5 @@
 from common import *
+from specialties import specialty
 import payer
 
 slug = "medops-global"
@@ -111,6 +112,7 @@ def apply(s, a, p, t):
                 id=uid(),
                 name=name,
                 payer=text(p, "payer"),
+                specialty=specialty(p.get("specialty", "Unclassified")),
                 amount=cents(p, "amount"),
                 paid=0,
                 reason=reason,
@@ -238,7 +240,11 @@ def view(s, t, connected=False):
             dict(
                 id=r["id"],
                 title=r["name"],
-                subtitle=r["payer"] + " · " + r["reason"],
+                subtitle=r["payer"]
+                + " · "
+                + r["reason"]
+                + " · "
+                + r.get("specialty", "Unclassified"),
                 status=r["state"],
                 value=money(left),
                 meta=r["owner"] + " · " + r["due"],
