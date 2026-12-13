@@ -9,15 +9,21 @@ cleanup() {
 }
 trap cleanup EXIT
 tigerbeetle format --cluster=0 --replica=0 --replica-count=1 --development "$d/0_0.tigerbeetle"
-tigerbeetle start --addresses=127.0.0.1:0 --development "$d/0_0.tigerbeetle" >"$d/address" &
+port=$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
+tigerbeetle start --addresses="127.0.0.1:$port" --development "$d/0_0.tigerbeetle" &
 pid=$!
-for n in $(seq 1 100); do
- kill -0 "$pid"
- if grep -Eq '^(127\.0\.0\.1:)?[0-9]+$' "$d/address"; then break; fi
- sleep .1
-done
-port=$(head -1 "$d/address" | sed 's/^127\.0\.0\.1://')
-echo "$port" | grep -Eq '^[0-9]+$'
+python - "$port" "$pid" <<'CHECK'
+import os, socket, sys, time
+for _ in range(150):
+    os.kill(int(sys.argv[2]),0)
+    try:
+        with socket.create_connection(("127.0.0.1",int(sys.argv[1])),timeout=.2):
+            break
+    except OSError:
+        time.sleep(.1)
+else:
+    raise SystemExit("Disposable replica did not become ready")
+CHECK
 export TB_ADDRESSES="127.0.0.1:$port" TB_LEDGER=101 TB_CREATE_ACCOUNTS=yes TB_CLUSTER_ID=0
 python - <<'PY'
 from integrations import tb_batch
