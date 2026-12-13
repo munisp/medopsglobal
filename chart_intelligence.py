@@ -3,7 +3,7 @@
 import base64, hashlib, json, re
 from collections import Counter
 from common import text, require, uid, find, date
-import clinical_links, specialist, payer
+import iq_medications, clinical_links, specialist, payer
 
 ACTIONS = {
     "iq_library",
@@ -98,7 +98,7 @@ def extract(raw, lib):
     return sorted(found, key=lambda x: (x["page"], x["offset"]))
 
 
-def apply(s, op, p, actor, live, t):
+def apply(s, op, p, actor, live, t, tenant=None):
     if op == "iq_library":
         d = json.loads(text(p, "packet", 60000))
         require(
@@ -187,8 +187,20 @@ def apply(s, op, p, actor, live, t):
             spans=extract(raw, lib),
             origin="FHIR" if op == "iq_fhir" else "Import",
         )
+        if "service" in data:
+            require(
+                data["service"] == chart["service"], "Encounter service date mismatch"
+            )
+        if "provenance" in data:
+            require(re.fullmatch("[0-9a-f]{64}", data["provenance"]))
+            chart.update(document_hash=data["provenance"], origin="Encounter import")
         if op == "iq_fhir":
             chart["document_hash"] = data["document_hash"]
+        iq_medications.annotate(chart,raw,tenant)
+        if tenant and s.get("iq_model"):
+            from iq_operations import shadow
+
+            shadow(s, chart, raw, tenant, t)
         charts.append(chart)
         reset(case, actor)
         return

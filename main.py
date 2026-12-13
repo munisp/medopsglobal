@@ -2,7 +2,7 @@ import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import iq_bridge, certification, chart_intelligence, population, outreach
+import iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
@@ -193,11 +193,16 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in iq_bridge.ACTIONS:
+                if action in iq_operations.ACTIONS:
+                    iq_operations.apply(s, action, p, actor, tenant, today())
+                    p = dict(id=action)
+                elif action in iq_bridge.ACTIONS:
                     iq_bridge.apply(s, action, p, actor, bool(issuer), today(), tenant)
                     p = dict(id=action)
                 elif action in chart_intelligence.ACTIONS:
-                    chart_intelligence.apply(s, action, p, actor, bool(issuer), today())
+                    chart_intelligence.apply(
+                        s, action, p, actor, bool(issuer), today(), tenant
+                    )
                     p = dict(id=action)
                 elif action in population.ACTIONS:
                     population.apply(s, action, p, actor, bool(issuer), today())
@@ -297,6 +302,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                             for x in s["items"]
                         ):
                             chart_intelligence.guard(s, p.get("id"))
+                            if issuer:
+                                iq_operations.guard(s, p.get("id"), tenant, today())
                         if issuer:
                             suite.specialties.hold_unreviewed(s, action, p)
                     if issuer and action in ["approve", "review", "sign"]:
@@ -470,6 +477,10 @@ def api():
     tenant, actor, roles = identity()
     try:
         args = []
+        enabled = billing.PRODUCTS
+        if issuer and os.getenv("REQUIRE_PAYMENT", "1") == "1":
+            with db() as q:
+                enabled = billing.products(q, tenant)
         if request.method == "POST":
             if not issuer and (
                 request.host.split(":")[0] not in ("127.0.0.1", "localhost")
@@ -490,7 +501,8 @@ def api():
                 abort(403)
             if (
                 data["action"]
-                in iq_bridge.ACTIONS
+                in iq_operations.ACTIONS
+                | iq_bridge.ACTIONS
                 | chart_intelligence.ACTIONS
                 | population.ACTIONS
                 | outreach.ACTIONS
@@ -540,6 +552,19 @@ def api():
                 abort(403)
             if data["action"] == "import_278" and (
                 not issuer or "edi_reviewer" not in roles
+            ):
+                abort(403)
+            op = data["action"]
+            if (
+                op in chart_intelligence.ACTIONS | {"iq_model"}
+                and "Integrity" not in enabled
+            ):
+                abort(403)
+            if (
+                op
+                in (population.ACTIONS | iq_bridge.ACTIONS | {"iq_reference"})
+                - {"iq_release"}
+                and "Risk" not in enabled
             ):
                 abort(403)
             if data["action"] == "iq_fhir":
@@ -602,8 +627,25 @@ def api():
             view["suite"]["iq"] = iq_bridge.dashboard(
                 s, tenant, today(), view["suite"]["certification"]
             )
-            view["suite"]["intelligence"] = chart_intelligence.summary(s)
-            view["suite"]["populations"] = population.dashboard(s)
+            suite_data = view["suite"]
+            iq = suite_data["iq"]
+            for card in iq["cards"]:
+                card["included"] = card["name"] in enabled
+            cases = {}
+            if "Risk" in enabled:
+                reports = population.dashboard(s)
+                iq_operations.benchmarks(s, reports, tenant, today())
+                cases = iq_operations.followup(s, iq["links"], reports)
+                suite_data["populations"] = reports
+            else:
+                iq["links"] = []
+            if "Integrity" in enabled:
+                charts = chart_intelligence.summary(s)
+                charts["monitor"] = iq_operations.metrics(s, tenant, today())
+                for chart in charts["charts"]:
+                    chart.pop("shadow", None)
+                    chart["plan_reviews"] = cases.get(chart["id"], [])
+                suite_data["intelligence"] = charts
             view["suite"]["outreach"] = outreach.dashboard(s, today())
         if "admin" not in roles:
             practice = view["suite"]["practice"]

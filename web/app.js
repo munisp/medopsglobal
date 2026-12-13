@@ -87,8 +87,8 @@ $('plans').onclick=async()=>{
   if(contract)html+='<p>'+esc(contract.plan)+' • '+esc(contract.status)+(contract.until?' • period ends '+esc(new Date(contract.until*1000).toISOString().slice(0,10)):'')+'</p>'
   for(const [plan,cost] of Object.entries(info.plans)){
    if(info.care&&r?.meta!==plan)continue
-   html+='<pre>'+esc(plan)+' • USD '+cost/100+' per billing period</pre>'
-   if(info.enabled&&(!contract||['pending','expired'].includes(contract.status)))html+='<button data-plan="'+esc(plan)+'">Open Stripe Checkout</button>'
+   html+='<pre>'+esc(plan)+' • USD '+cost/100+' per billing period · '+esc((info.products?.[plan]||[]).join(', '))+'</pre>'
+   if(info.enabled&&info.products?.[plan]?.length&&(!contract||['pending','expired'].includes(contract.status)))html+='<button data-plan="'+esc(plan)+'">Open Stripe Checkout</button>'
   }
   if(contract?.portal)html+='<button data-plan="">Manage subscription</button>'
   if(!state.portal)html+='<p><button id="adjustments">Review refunds and disputes</button><button id="finance">Download receipt and exception report</button></p>'

@@ -63,6 +63,8 @@ Object.assign(cfg.forms,{
  iq_decide:['Decide evidence','decision|Decision|Accept evidence/Return','ticket|Independent evidence reference'],
  iq_scores:['Compare CMS scores','ticket|Scoring run reference',packet],
  iq_reconcile:['Review comparison','decision|Decision|Reconciled/Return','check|SHA-256 of canonical scoring packet','ticket|Validation reference'],
+ iq_model:['Load shadow model','ticket|Validation record',packet],
+ iq_reference:['Load peer rates','ticket|Benchmark approval',packet],
  iq_release:['Check product evidence','packet|Signed deployment evidence (JSON)|long'],
  plan_load:['Import plan cohort',packet],
  plan_review:['Approve plan inputs',...review],
@@ -79,7 +81,7 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Outreach','Reliability'].filter(n=>!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
+ $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:n==='Population'?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
  $('worklist').hidden=tab!=='Claims';$('workspace').hidden=tab==='Claims'
  const s=state.suite
  const practice=s.practice
@@ -93,16 +95,17 @@ const view=window.productsView=()=>{
    section('MedOps IQ','Start with Revenue and Integrity. Check the supporting evidence for each deployment before launch.',btn('iq_release'))
    const routes={Revenue:['Claims','Recover','Fees','Connections'],Integrity:['Charts','Audit','Prevent'],Risk:['Population','Charts','Benchmarks'],Quality:['Population','Specialties','Practice']}
    const all=s.iq.links
-   html+=metrics({'Claims':s.claims.length,'Charts':s.intelligence.charts.length,'Pending links':all.filter(x=>x.state==='Pending').length,'Held links':all.filter(x=>x.state==='Held').length})
+   html+=metrics({'Claims':s.claims.length,'Charts':s.intelligence?.charts.length??'Unavailable','Pending links':all.filter(x=>x.state==='Pending').length,'Held links':all.filter(x=>x.state==='Held').length})
    for(const c of s.iq.cards){
-     html+=row('MedOps '+c.name,c.scope?c.scope+' · Expires '+c.expires:'Awaiting independent evidence',routes[c.name].map(t=>btn('navigate',t,t)).join(''),c.blocked.length?'Missing checks · '+c.blocked.join(', ').replaceAll('_',' '):'Evidence current')
+     html+=row('MedOps '+c.name,c.scope?c.scope+' · Expires '+c.expires:'Awaiting independent evidence',c.included?routes[c.name].map(t=>btn('navigate',t,t)).join(''):'',!c.included?'Outside subscription':c.blocked.length?'Missing checks · '+c.blocked.join(', ').replaceAll('_',' '):'Evidence current')
    }
    html+='<h2>Evidence review</h2><p>Link an approved plan in Population. Review the original document and authorized identity crosswalk before acceptance. Source measures and claims stay unchanged.</p>'
-   html+=[...all].reverse().map(x=>row(x.label+' · '+x.member+' · '+x.target,x.product+' · '+x.claim+' · Span '+x.span,!x.decision?btn('iq_decide',x.id):'',x.state)+more('Inspect review trail',x)).join('')||empty
+   html+=[...all].reverse().map(x=>row(x.label+' · '+x.member+' · '+x.target,x.product+' · '+x.claim+' · Span '+x.span,!x.decision?btn('iq_decide',x.id):'',x.state+(x.state==='Accept evidence'?' · '+x.outcome+' '+(x.observed_period||''):''))+more('Inspect review trail',x)).join('')||empty
  }
  if(tab==='Charts'&&s.intelligence){
    const x=s.intelligence
-   section('Chart evidence','Review evidence against the original document. These findings never add or remove codes automatically.',btn('iq_library')+btn('iq_sample'))
+   section('Chart evidence','Review evidence against the original document. These findings never add or remove codes automatically.',btn('iq_library')+btn('iq_sample')+btn('iq_model'))
+   html+=row('Clinical model · '+x.monitor.state,'Scores are hidden from coders. Metrics reflect verified candidate decisions only.')+more('Performance by model',x.monitor)
    html+=metrics({'Charts':x.charts.length,'Awaiting coding':x.charts.filter(c=>c.state==='Coding').length,'Verified':x.charts.filter(c=>c.state==='Verified').length,'Corrections':x.charts.filter(c=>c.state==='Correction').length})
    html+='<h2>Coding queue</h2>'
    html+=[...x.charts].reverse().map(c=>{
@@ -122,16 +125,17 @@ const view=window.productsView=()=>{
    for(const d of s.populations){
      html+=row(d.plan+' · '+d.period,d.segment+' · '+d.versions+' · Benchmark '+d.source+' '+d.benchmark/100+'%',d.pending?btn('plan_review',d.id):btn('plan_follow',d.id))
      if(d.pending){html+=more('Review cohort before approval',d.members);continue}
-     html+=row('Evidence for '+d.plan,'Service year '+d.service_year+' · Use Charts to verify sources and IQ to review links.',btn('iq_link',d.id))
+     html+=row('Evidence for '+d.plan,'Service year '+d.service_year+' · Use Charts to verify sources and IQ to review links.',btn('iq_link',d.id)+btn('iq_reference',d.id),d.reference_status||'Plan baseline')
+     if(d.evidence_counts)html+=more('Evidence outcomes by link',d.evidence_counts)
      if(d.period==='2026'&&d.segment==='Medicare Advantage'&&d.fingerprint){
        const latest=d.runs.at(-1)
        html+=row('CMS-HCC V28 · 2026','Plan digest '+d.fingerprint,!latest||latest.decision==='Return'?btn('iq_scores',d.id):!latest.decision?btn('iq_reconcile',d.id):'',latest?.decision||'Awaiting reconciliation')
        for(const run of d.runs)html+=more(run.results.filter(x=>x.delta!==0).length+' differing scores · units of 0.0001 RAF',run)
      }
      html+=metrics({'Members':d.kpi.Members,'Not seen':d.kpi['Not seen'],'Measure gaps':d.kpi['Measure gaps'],'Provider flags':d.kpi['Provider flags']})+more('Executive measures',d.kpi)
-     html+='<h2>Provider comparisons</h2>'+d.quality.map(q=>row(q.provider+' · '+q.measure,q.met+' of '+q.eligible+' met · '+(q.bps==null?'No denominator':q.bps/100+'%')+' · '+q.excluded+' excluded','',q.review?'Review gap':'')).join('')
+     html+='<h2>Provider comparisons</h2>'+d.quality.map(q=>row(q.provider+' · '+q.measure,q.met+' of '+q.eligible+' met · '+(q.bps==null?'No denominator':q.bps/100+'%')+' · '+q.excluded+' excluded'+(q.peer_n?' · Peer '+q.peer_bps/100+'% of '+q.peer_n+' eligible':''),'',q.review?'Review gap':'')).join('')
      html+='<h2>Retrieval queue</h2>'
-     html+=[...d.queue].sort((a,b)=>b.amount[model]-a.amount[model]).map(m=>row(m.member+' · '+m.state,m.provider+' · '+usd(m.amount[model])+' estimated · '+(m.not_seen?'No visit recorded':'Seen')+' · Prior categories to review '+(m.recapture.join(', ')||'none')+' · Historical event rate '+(m.event_rate==null?'unknown':m.event_rate+'%')+' · Experimental next-event estimate '+(m.estimate==null?'insufficient history':m.estimate+'% across '+m.training+' prior observations'),'',m.state==='Do not contact'?'Suppressed':'')+more('Quality review priorities',m.priority)).join('')||empty
+     html+=[...d.queue].sort((a,b)=>b.amount[model]-a.amount[model]).map(m=>row(m.member+' · '+m.state,m.provider+' · '+usd(m.amount[model])+' estimated · '+(m.not_seen?'No visit recorded':'Seen')+' · Prior categories to review '+(m.recapture.join(', ')||'none')+' · Historical event rate '+(m.event_rate==null?'unknown':m.event_rate+'%')+' · Experimental next-event estimate '+(m.estimate==null?'insufficient history':m.estimate+'% across '+m.training+' prior observations'),'',m.state==='Do not contact'?'Suppressed':'')+more('Quality review priorities',m.priority)+(m.evidence?more('Linked reviews',m.evidence):'')).join('')||empty
    }
  }
  if(tab==='Outreach'&&s.outreach){
@@ -298,7 +302,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','audit_batch','slo_import','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['profile_add','episode_add','visit_add','audit_batch','slo_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

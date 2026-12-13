@@ -1,3 +1,4 @@
+import iq_operations as ops, iq_prepare as prepare, chart_intelligence as clinical
 import base64, datetime as dt, os, json, unittest, tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -249,3 +250,231 @@ class IQ(unittest.TestCase):
         rows[2]["patient"] = "1"
         with self.assertRaises(ValueError):
             iq_validation.evaluate(rows, lib)
+
+    def artifact(self, op, **extra):
+        envelope = self.sign(
+            dict(
+                kind=op,
+                tenant="tenant",
+                image=os.environ["IMAGE"],
+                issued=str(self.t),
+                expires="2026-12-15",
+                **extra
+            )
+        )
+        ops.apply(
+            self.s,
+            op,
+            dict(id=self.id, packet=json.dumps(envelope), ticket="T"),
+            "author",
+            "tenant",
+            self.t,
+        )
+
+    def test_shadow(self):
+        lib = examples()["iq_library"]
+        self.s["libraries"] = [dict(lib, reviewer="R")]
+        v = iq.verify(self.approve("Integrity"), "tenant", self.t)
+        scope = dict(
+            tenant="tenant",
+            image=os.environ["IMAGE"],
+            issued=str(self.t),
+            expires="2026-12-15",
+            validation=v["evidence"]["nlp_validation"],
+        )
+        m = dict(library=cms.digest(lib), weights={"bias": 1}, patients=["excluded"])
+        payload = prepare.promote(
+            dict(
+                model=m,
+                model_digest=cms.digest(m),
+                metrics=dict(overall=dict(documents=1)),
+            ),
+            scope,
+        )
+        self.assertNotIn("patients", payload)
+        ops.apply(
+            self.s,
+            "iq_model",
+            dict(packet=json.dumps(self.sign(payload)), ticket="T"),
+            "author",
+            "tenant",
+            self.t,
+        )
+        chart = self.s["charts"][0]
+        chart.update(case="C", spans=clinical.extract("example finding", lib))
+        ops.shadow(self.s, chart, "example finding", "tenant", self.t)
+        self.assertGreater(chart["shadow"]["scores"][0], 0.5)
+        self.assertEqual(
+            ops.metrics(self.s, "tenant", self.t)["groups"][0]["precision"], 1
+        )
+        with self.assertRaises(ValueError):
+            ops.guard(self.s, "C", "tenant", self.t)
+        self.approve("Revenue")
+        ops.guard(self.s, "C", "tenant", self.t)
+        chart.update(audit={})
+        self.assertFalse(ops.metrics(self.s, "tenant", self.t)["groups"])
+        self.assertIsNone(ops.model(self.s, "tenant", dt.date(2026, 12, 15)))
+
+    def test_reference(self):
+        v = iq.verify(self.approve("Quality"), "tenant", self.t)
+        inp = dict(
+            segment=self.plan["segment"],
+            period="2026",
+            source="Approved",
+            population="Peers",
+            rights=v["evidence"]["benchmark_rights"],
+            rates={"DEMO-Q": dict(met=40, eligible=50)},
+        )
+        with self.assertRaises(ValueError):
+            self.artifact("iq_reference", cohort="wrong", **inp)
+        self.artifact("iq_reference", cohort=self.plan["fingerprint"], **inp)
+        report = population.dashboard(self.s)
+        ops.benchmarks(self.s, report, "tenant", self.t)
+        self.assertEqual(report[0]["quality"][0]["peer_bps"], 8000)
+        report = population.dashboard(self.s)
+        ops.benchmarks(self.s, report, "tenant", dt.date(2026, 12, 15))
+        self.assertEqual(report[0]["reference_status"], "Suspended")
+        self.assertNotIn("peer_bps", report[0]["quality"][0])
+
+    def test_followup(self):
+        self.link("M1", "Quality", "DEMO-Q")
+        self.approve("Quality")
+        self.approve("Integrity")
+        self.apply(
+            "iq_decide", "5", id=self.s["iq_links"][0]["id"], decision="Accept evidence"
+        )
+        later = json.loads(json.dumps(self.cohort))
+        later["period"] = "2027"
+        later["members"][0]["measures"]["DEMO-Q"] = "Met"
+        population.apply(
+            self.s, "plan_load", dict(packet=json.dumps(later)), "A", True, self.t
+        )
+        rows = population.dashboard(self.s)
+        cases = ops.followup(self.s, self.view()["links"], rows)
+        self.assertEqual(cases["X"][0]["outcome"], "Awaiting later cohort")
+        population.apply(
+            self.s,
+            "plan_review",
+            dict(id=rows[1]["id"], ticket="X", check="Verified"),
+            "B",
+            True,
+            self.t,
+        )
+        rows = population.dashboard(self.s)
+        cases = ops.followup(self.s, self.view()["links"], rows)
+        self.assertEqual(cases["X"][0]["outcome"], "Met")
+        self.assertEqual(rows[0]["quality"][0]["met"], 0)
+
+    def test_encounter(self):
+        sub = dict(reference="Patient/p")
+        d = dict(
+            resourceType="DocumentReference",
+            id="d",
+            subject=sub,
+            status="current",
+            docStatus="final",
+            context=dict(encounter=[dict(reference="Encounter/e")]),
+            content=[
+                dict(
+                    attachment=dict(
+                        contentType="text/plain", data=b64(b"example finding")
+                    )
+                )
+            ],
+        )
+        e = dict(
+            resourceType="Encounter",
+            id="e",
+            subject=sub,
+            status="finished",
+            period=dict(start="2026-01-01"),
+        )
+        b = dict(
+            resourceType="Bundle",
+            entry=[
+                dict(resource=x)
+                for x in [dict(resourceType="Patient", id="p", name="Private"), e, d]
+            ],
+        )
+        sel = dict(
+            patient="Patient/p",
+            encounter="Encounter/e",
+            service="2026-01-01",
+            documents=["DocumentReference/d"],
+            source="REF",
+            claim="C",
+        )
+        out = prepare.encounter(b, sel)
+        self.assertNotIn("Private", json.dumps(out))
+        self.assertEqual(out["body"], "example finding")
+        d["subject"] = dict(reference="Patient/other")
+        with self.assertRaises(ValueError):
+            prepare.encounter(b, sel)
+
+    def test_entitlement(self):
+        from test_app import main
+        import billing, uuid, time
+
+        plan = next(iter(billing.PLANS))
+        tenant = uuid.uuid4().hex
+        with patch.object(main, "issuer", "live"), patch.object(
+            main, "identity", return_value=(tenant, "user", ["admin"])
+        ), patch.dict(
+            os.environ,
+            {
+                "REQUIRE_PAYMENT": "1",
+                "MEDOPS_PRODUCTS_" + plan.upper(): "Revenue,Integrity",
+            },
+        ):
+            with main.db() as q:
+                q(
+                    "INSERT INTO contracts(ref,tenant,subject,plan,status,until_at) VALUES(?,?,?,?,?,?)",
+                    (tenant, tenant, "org", plan, "paid", int(time.time()) + 3600),
+                )
+            client = main.app.test_client()
+            data = client.get("/api").json
+            self.assertIn("intelligence", data["suite"])
+            self.assertNotIn("populations", data["suite"])
+            self.assertEqual(
+                client.post(
+                    "/api",
+                    headers={"Idempotency-Key": "1"},
+                    json=dict(action="plan_load", rev=data["rev"], fields={}),
+                ).status_code,
+                403,
+            )
+
+    def test_catalog(self):
+        import iq_medications as meds
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "terms.csv"
+            path.write_text(
+                "term,code\n"
+                + "".join("drug" + str(i) + ",X" + str(i) + "\n" for i in range(2000))
+                + "drug1 extended,XR\n"
+            )
+            chart = dict(
+                spans=[
+                    dict(
+                        page=1, offset=0, length=5, category="Diagnosis", caution=False
+                    )
+                ]
+            )
+            with patch.dict(
+                os.environ,
+                MEDOPS_MEDICATION_FILE=str(path),
+                MEDOPS_MEDICATION_SHA256=clinical.digest(path.read_bytes()),
+                MEDOPS_MEDICATION_TENANT="tenant",
+            ):
+                meds.annotate(chart, "Drug1 extended and drug1999 notdrug2", "tenant")
+                self.assertTrue(all(x["caution"] for x in chart["spans"]))
+                self.assertEqual(
+                    [x["code"] for x in chart["spans"][1:]], ["XR", "X1999"]
+                )
+                with self.assertRaises(ValueError):
+                    meds.annotate(chart, "drug1", "wrong")
+                with patch.dict(
+                    os.environ, MEDOPS_MEDICATION_SHA256="wrong"
+                ), self.assertRaises(ValueError):
+                    meds.annotate(chart, "drug1", "tenant")

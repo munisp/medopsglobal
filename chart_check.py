@@ -61,7 +61,11 @@ for field in (
         != 0
     )
 rendered = subprocess.check_output(
-    edition + ["--set", "ediCatalogClaim=edi-codes,iqAuthority=iq-public"]
+    edition
+    + [
+        "--set",
+        "ediCatalogClaim=edi-codes,iqAuthority=iq-public,medicationClaim=medications,medicationTenant=demo,medicationDigest=fixture",
+    ]
 )
 seen = set()
 for obj in yaml.safe_load_all(rendered):
@@ -72,6 +76,7 @@ for obj in yaml.safe_load_all(rendered):
     seen.add(role)
     container0 = obj["spec"]["template"]["spec"]["containers"][0]
     names = {x["name"] for x in container0["env"]}
+    assert ("MEDOPS_MEDICATION_FILE" in names) == (role == "api")
     assert ("MEDOPS_IQ_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
     assert ("MEDOPS_SLO_FILE" in names) == (role == "worker")

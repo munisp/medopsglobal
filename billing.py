@@ -71,7 +71,7 @@ def account(q, tenant):
 
 
 def reserve(q, tenant, subject, plan, now):
-    if plan not in PLANS:
+    if plan not in PLANS or not bundle(plan):
         abort(400)
     if CARE:
         row = q("SELECT body FROM spaces WHERE tenant=?", (tenant,)).fetchone()
@@ -252,6 +252,7 @@ def install(app, db, identity, dsn):
             with db() as q:
                 return dict(
                     plans=PLANS,
+                    products={k: bundle(k) for k in PLANS},
                     contracts=account(q, tenant),
                     enabled=bool(os.getenv("STRIPE_KEY")),
                     care=CARE,
@@ -323,3 +324,32 @@ def install(app, db, identity, dsn):
             return {"result": result}
         except (ValueError, TypeError, KeyError, stripe.SignatureVerificationError):
             abort(400)
+
+
+# Preserve legacy subscriptions unless a deployment explicitly configures a bundle.
+PRODUCTS = ("Revenue", "Integrity", "Risk", "Quality")
+
+
+def bundle(plan):
+    if plan not in PLANS:
+        return []
+    enabled = set(
+        os.getenv("MEDOPS_PRODUCTS_" + plan.upper(), ",".join(PRODUCTS)).split(",")
+    )
+    if (
+        not enabled <= set(PRODUCTS)
+        or "Revenue" not in enabled
+        or (
+            ("Risk" in enabled or "Quality" in enabled) and not set(PRODUCTS) <= enabled
+        )
+    ):
+        return []
+    return [x for x in PRODUCTS if x in enabled]
+
+
+def products(q, tenant):
+    row = q(
+        "SELECT plan FROM contracts WHERE tenant=? AND subject='org' AND status IN ('paid','past_due') AND until_at>?",
+        (tenant, int(time.time())),
+    ).fetchone()
+    return bundle(row[0]) if row else []

@@ -1,6 +1,6 @@
 # MedOps IQ operator guide
 
-IQ is a native MedOps workspace written from public [iQuartic product descriptions](https://iquartic.com/products/). The [capability map](INTELLIGENCE.md) describes the differences. This release shares case, tenant, revision and reviewer controls. There is no connection to iQuartic infrastructure or claim of vendor equivalence. The four product cards share one application and billing account. They do not provision separate subscription entitlements.
+IQ is a native MedOps workspace written from public [iQuartic product descriptions](https://iquartic.com/products/). The [capability map](INTELLIGENCE.md) describes the differences. This release shares case, tenant, revision and reviewer controls. There is no connection to iQuartic infrastructure or claim of vendor equivalence. The four product cards share one application and billing account. The service checks IQ bundles against the tenant's paid contract. Risk and Quality currently share one cohort entitlement.
 
 ## Launch order
 
@@ -63,4 +63,34 @@ python iq_validation.py adjudicated.json library.json > baseline.json
 python iq_validation.py new-test-only.json library.json baseline.json > monitoring.json
 ```
 
-The first command trains a logistic classifier using context words, word pairs and chart features. Include both positive and negative candidates in train and independent test patients. The second reuses the model and reports group-level metric changes. Inspect extraction recall, precision, end-to-end recall, missed findings and candidate Brier score. Empty denominators are null. Keep model files and hashed features protected. No weights or patient data go to an external AI provider. This research baseline does not change production decisions. It requires clinically representative validation, review of subgroup errors, controlled model promotion and ongoing monitoring before operational use. An advanced clinical language model, independent datasets, national benchmarks and certified HEDIS calculations are outside this release.
+The first command trains a logistic classifier using context words, word pairs and chart features. Include both positive and negative candidates in train and independent test patients. The second reuses the model and reports group-level metric changes. Inspect extraction recall, precision, end-to-end recall, missed findings and candidate Brier score. Empty denominators are null. Keep model files and hashed features protected. No weights or patient data go to an external AI provider. A signed model may run in shadow mode. Its predictions never change production decisions. It requires clinically representative validation, review of subgroup errors, controlled model promotion and ongoing monitoring before operational use. An advanced clinical language model, independent datasets, national benchmarks and certified HEDIS calculations are outside this release.
+
+## Operational configuration
+
+Existing paid plans retain the full suite by default. For a Revenue pilot with chart review, set the deployment environment variable for its existing Stripe tier, for example `MEDOPS_PRODUCTS_PRACTICE=Revenue,Integrity`. Supported bundles are Revenue, Revenue with Integrity, or the four products together. Use comma-separated exact names without spaces. Use the uppercase plan suffix for each tier in either pricing mode. This changes access to IQ chart and cohort views and actions. Existing core RCM permissions, prices, payment collection and the billing account remain unchanged. A demo bypasses payment checks. Review entitlements against signed contracts before deployment. Live RCM approval, filing and appeal dispatch for claims with charts require current signed Revenue and Integrity evidence in addition to existing controls.
+
+### Encounter selection
+
+Run `python iq_prepare.py encounter bundle.json selection.json > chart.json` in an authorized environment. Supply a local FHIR R4 Bundle and an explicit selection like the following.
+
+```json
+{"patient":"Patient/p","encounter":"Encounter/e","documents":["DocumentReference/d"],"service":"2026-01-01","source":"REF-1","claim":"CLAIM-1"}
+```
+
+Select up to 20 current final documents referencing one finished encounter and the same patient. Only one inline plain-text attachment per document is accepted. The selector omits patient demographics and retains a provenance digest. Text can still contain identifiers. Preserve source evidence privately, verify identity independently and use Extract chart evidence under Charts. The service date must match. The existing linked FHIR connector remains available.
+
+### Medication terms
+
+For a dedicated tenant set Helm values `medicationClaim`, `medicationTenant` and `medicationDigest` to a read-only PVC name, exact tenant and SHA-256 of terms.csv. The file must have the header `term,code`. Use unambiguous ASCII names up to 100 characters starting and ending with a letter or digit. Codes may contain uppercase letters, digits, periods and hyphens up to 24 characters. Validate the vocabulary, license, casing, local abbreviations and memory use before mounting. Update the digest and roll the API deployment for each new version. A prefix index finds the longest exact whole name and marks overlapping aliases as context only. The existing 150-span chart cap still applies. This is independent of the 250-term manual library. It does not infer indications or recommend medication.
+
+### Shadow deployment and benchmarks
+
+Use the same signing envelope and IQ authority as the approval workflow. Every signed input has tenant, image, issued and expires fields and a validity window of up to 90 days. The approver must validate matching scope, customer, intended use, training rights and cohort comparability. The dashboard suspends inputs on signature, image, evidence or expiry mismatch.
+
+* For the model, run `python iq_prepare.py model baseline.json scope.json > candidate.json`. Supply exactly the four common fields above plus `validation`, the approved Integrity nlp_validation PDF digest. Use the original approved version, source and terms as the training library. The candidate contains weights and the library hash. Have an independent custodian validate and sign it. Upload the envelope via Charts → Load shadow model. The live service supports at most 30,000 weights and an envelope under 900,000 characters. New eligible candidates are scored in memory. The API hides individual scores. Aggregate metrics use only supported and unsupported decisions on verified charts without an outstanding or failed audit. These are candidate metrics. Measure missed extractions separately using exhaustive annotations. A new library suspends the previous model.
+* For peer rates, supply the four common fields plus kind equal to iq_reference, the Quality benchmark_rights PDF digest as rights, cohort equal to the original plan digest, exact segment and period, source, population description and rates. Rates must cover every reported measure, for example `{"DEMO-Q":{"met":40,"eligible":50}}`. Each peer denominator must be at least 30. Upload the signed envelope under Population → Load peer rates. Active measure-specific rates replace the single baseline for provider comparisons. Expired rates are marked suspended and comparisons revert to the supplied plan baseline. These files contain aggregates, never beneficiary rows.
+* IQ shows the earliest subsequent reviewed annual cohort with the same plan, segment, version, provider and member key for each accepted link. The chart and retrieval worklist also show the result. Missing or changed data never closes the original item. Counts refer to evidence links, not distinct beneficiaries. A later observation does not establish that the intervention caused it.
+
+## Release decision
+
+Run `python certification.py`, `python enrollment.py` and `python commission.py /protected/evidence` against the intended environment. A green build demonstrates software checks only. Obtain customer approval, representative clinical validation, a documented privacy and security assessment, applicable rights, payer testing, reconciliation and operational sign-off before any live pilot. Keep payment and patient-contact operations disabled without explicit authorization.

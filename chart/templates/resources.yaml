@@ -55,6 +55,11 @@ spec:
             {{- end }}
           env:
             - {name: IMAGE, value: {{ $.Values.image | quote }}}
+            {{- if and $.Values.medicationClaim (eq $role "api") }}
+            - {name: MEDOPS_MEDICATION_FILE, value: /etc/medops/medications/terms.csv}
+            - {name: MEDOPS_MEDICATION_SHA256, value: {{ required "Set medicationDigest" $.Values.medicationDigest | quote }}}
+            - {name: MEDOPS_MEDICATION_TENANT, value: {{ required "Set medicationTenant" $.Values.medicationTenant | quote }}}
+            {{- end }}
             {{- if and $.Values.iqAuthority (eq $role "api") }}
             - name: MEDOPS_IQ_AUTHORITY
               valueFrom:
@@ -91,6 +96,9 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if and $.Values.medicationClaim (eq $role "api") }}
+            - {name: medications, mountPath: /etc/medops/medications, readOnly: true}
+            {{- end }}
             {{- if and $.Values.sloReport (eq $role "worker") }}
             - {name: monitoring, mountPath: /etc/medops/slo, readOnly: true}
             {{- end }}
@@ -119,6 +127,10 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if and $.Values.medicationClaim (eq $role "api") }}
+        - name: medications
+          persistentVolumeClaim: {claimName: {{ $.Values.medicationClaim | quote }}, readOnly: true}
+        {{- end }}
         {{- if and $.Values.sloReport (eq $role "worker") }}
         - name: monitoring
           configMap: {name: {{ $.Values.sloReport | quote }}, optional: true}
