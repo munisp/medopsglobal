@@ -52,7 +52,7 @@
        setTimeout(()=>URL.revokeObjectURL(link.href),10000)
      })
      if(f.state==='pending')add(row,'Approve and queue',()=>{if(confirm('Reviewed file and verified delivery route?'))return run('approve')})
-     if(['pending','blocked'].includes(f.state))add(row,'Cancel',()=>run('cancel'))
+     if(['pending','blocked','queued'].includes(f.state))add(row,'Cancel',()=>run('cancel'))
      if(['uncertain','review','sending'].includes(f.state))for(const outcome of ['confirmed','not_received'])
        add(row,outcome==='confirmed'?'Confirm delivery':'Confirm nonreceipt',()=>{
          const ticket=prompt('Enter verified partner evidence ticket for '+outcome)

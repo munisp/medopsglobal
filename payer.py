@@ -86,7 +86,10 @@ def update(r, p, t):
         require(x["state"] == "queued")
         if (
             (x["kind"] == "authorization" and r["service"] < str(t.date()))
-            or (x["kind"] == "status" and r["follow"]["until"] < str(t.date()))
+            or (
+                x["kind"] == "status"
+                and x.get("until", r.get("follow", {}).get("until", "")) < str(t.date())
+            )
             or (x["kind"] == "appeal" and r["due"] < str(t.date()))
         ):
             x.update(state="expired")
@@ -124,7 +127,7 @@ def update(r, p, t):
     receipt = text(p, "receipt")
     x.update(state=state, receipt=receipt)
     if x["kind"] == "status" and state in ("paid", "denied", "unknown"):
-        r["follow"].update(auto=False, alert=True, next=str(t.date()))
+        r.setdefault("follow", {}).update(auto=False, alert=True, next=str(t.date()))
     if x["kind"] == "authorization":
         r.update(
             decision="Awaiting decision" if state == "accepted" else "Request rejected"
@@ -250,7 +253,7 @@ def work(db, change, paid):
                 )
             except ValueError:
                 continue
-            r = find(s["items"], p)
+            r = find(s["items"] + s.get("screens", []), p)
             if r["requests"][-1]["state"] != "sending":
                 continue
         try:

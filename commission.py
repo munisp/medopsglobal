@@ -294,6 +294,17 @@ def check(folder, online):
             errors.append("EDI delivery or mailbox disabled")
     except Exception:
         errors.append("EDI permit, enrollment or coding catalog invalid")
+    try:
+        import base64
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        Ed25519PublicKey.from_public_bytes(
+            base64.b64decode(e["MEDOPS_SLO_AUTHORITY"], validate=True)
+        )
+        if e["MEDOPS_SLO_AUTHORITY"] == e["EDI_AUTHORITY"]:
+            errors.append("Use independent monitoring and release keys")
+    except Exception:
+        errors.append("Monitoring authority missing or invalid")
     config_ok = not errors
     try:
         errors.extend(

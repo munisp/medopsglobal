@@ -3,6 +3,9 @@ import os, json, requests, re
 
 
 def tasks(s, t):
+    import autonomy
+
+    yield from autonomy.recommendations(s, t)
     for r in s["items"]:
         if r["state"] == "Closed":
             continue

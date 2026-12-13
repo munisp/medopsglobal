@@ -49,7 +49,13 @@ for bad in ("consumer=false", "dapr=false", "scheduler=cron", "apisixRoute=false
 print("PASS production profile")
 
 edition = args + ["--set", "ediSecret=edi-private"]
-for field in ("ediSecret", "ediCatalogClaim", "ediAuthority"):
+for field in (
+    "ediSecret",
+    "ediCatalogClaim",
+    "ediAuthority",
+    "sloAuthority",
+    "sloReport",
+):
     assert (
         subprocess.run(edition + ["--set", field + "="], capture_output=True).returncode
         != 0
@@ -62,6 +68,10 @@ for obj in yaml.safe_load_all(rendered):
     k.validate(obj, "1.32.0", strict=True)
     role = obj["metadata"]["labels"]["role"]
     seen.add(role)
+    container0 = obj["spec"]["template"]["spec"]["containers"][0]
+    names = {x["name"] for x in container0["env"]}
+    assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
+    assert ("MEDOPS_SLO_FILE" in names) == (role == "worker")
     pod = obj["spec"]["template"]["spec"]
     container = pod["containers"][0]
     enabled = role in ("api", "worker")

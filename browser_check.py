@@ -113,6 +113,9 @@ with sync_playwright() as p:
                     "document.documentElement.scrollWidth<=innerWidth+1"
                 )
                 tab("Reliability")
+                page.wait_for_selector("text=Configured mode · shadow")
+                page.wait_for_selector("text=99.95%")
+                page.wait_for_selector("text=Operating responsibilities")
                 act("dispatch_control", "Pause", "TEST-1")
                 page.wait_for_selector("text=Dispatch paused")
                 act("dispatch_control", "Resume", "TEST-2")

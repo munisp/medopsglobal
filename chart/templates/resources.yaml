@@ -2,6 +2,7 @@
 {{- if not (has .Values.scheduler (list "temporal" "cron")) }}{{ fail "choose temporal or cron" }}{{ end }}
 {{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
 {{- if and .Values.production (or (not .Values.ediSecret) (not .Values.ediCatalogClaim) (not .Values.ediAuthority)) }}{{ fail "production needs EDI mounts and approval authority" }}{{ end }}
+{{- if and .Values.production (or (not .Values.sloAuthority) (not .Values.sloReport)) }}{{ fail "production requires monitor authority and report names" }}{{ end }}
 {{- range $role := list "api" "worker" "outbox" "consumer" }}
 {{- if and (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
@@ -53,6 +54,14 @@ spec:
             - secretRef: {name: {{ $.Values.ediSecret | quote }}}
             {{- end }}
           env:
+            {{- if and $.Values.sloAuthority (has $role (list "api" "worker")) }}
+            - name: MEDOPS_SLO_AUTHORITY
+              valueFrom:
+                configMapKeyRef: {name: {{ $.Values.sloAuthority | quote }}, key: publicKey}
+            {{- end }}
+            {{- if and $.Values.sloReport (eq $role "worker") }}
+            - {name: MEDOPS_SLO_FILE, value: /etc/medops/slo/report.json}
+            {{- end }}
             {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
             - {name: IMAGE, value: {{ $.Values.image | quote }}}
             {{- if $.Values.ediAuthority }}
@@ -77,6 +86,9 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if and $.Values.sloReport (eq $role "worker") }}
+            - {name: monitoring, mountPath: /etc/medops/slo, readOnly: true}
+            {{- end }}
             {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
             - {name: edi-codes, mountPath: /etc/medops/codes, readOnly: true}
             {{- end }}
@@ -102,6 +114,10 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if and $.Values.sloReport (eq $role "worker") }}
+        - name: monitoring
+          configMap: {name: {{ $.Values.sloReport | quote }}, optional: true}
+        {{- end }}
         {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
         - name: edi-codes
           persistentVolumeClaim: {claimName: {{ $.Values.ediCatalogClaim | quote }}, readOnly: true}

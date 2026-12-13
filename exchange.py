@@ -251,6 +251,13 @@ def work(db):
     with db() as q:
         import assurance
 
+        if env("EDI_USAGE") == "P":
+            import autonomy
+
+            try:
+                autonomy.edi_gate(q, tenant)
+            except ValueError:
+                return
         if assurance.paused(q, tenant):
             return
         row = q(
@@ -443,6 +450,10 @@ def install(app, db, identity, billing, issuer):
                         log(q, tenant, uid, actor, "deposit_matched")
                         return result, 200, {"Cache-Control": "no-store"}
                     if action == "approve":
+                        if env("EDI_USAGE") == "P":
+                            import autonomy
+
+                            autonomy.edi_gate(q, tenant)
                         check(
                             old == "pending"
                             and pin == route()
@@ -450,7 +461,7 @@ def install(app, db, identity, billing, issuer):
                         )
                         state = "queued"
                     elif action == "cancel":
-                        check(old in ("pending", "blocked"))
+                        check(old in ("pending", "blocked", "queued"))
                         state = "cancelled"
                     else:
                         check(

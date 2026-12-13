@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
-import suite, assurance, clinical_links
+import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
@@ -172,13 +172,49 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                 raise ValueError("Another update arrived. Refresh and retry.")
             if action == "tick":
                 reconciled = billing.reconcile(q, s, tenant, today())
-                followed = suite.tick(s, today(), tenant, bool(issuer))
-                if not d.tick(s, today()) and not reconciled and not followed:
+                tripped = (
+                    autonomy.assess(q, tenant, s, str(today()), int(time.time()))
+                    if issuer
+                    else False
+                )
+                followed = suite.tick(
+                    s,
+                    today(),
+                    tenant,
+                    bool(issuer and autonomy.read(s).get("mode") == "exception"),
+                )
+                if (
+                    not d.tick(s, today())
+                    and not reconciled
+                    and not followed
+                    and not tripped
+                ):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action == "dispatch_control":
+                if action in autonomy.ACTIONS:
+                    if action == "status_once":
+                        from common import find, require
+
+                        require(
+                            issuer
+                            and payer.configured(tenant)
+                            and os.getenv("MEDOPS_STATUS") == "enabled"
+                        )
+                        autonomy.require_send(q, tenant, s, str(today()))
+                        row = find(s["items"], p)
+                        payer.queue(row, "status", p, today(), actor)
+                        row["requests"][-1]["manual"] = True
+                        row["requests"][-1]["until"] = str(today())
+                    else:
+                        autonomy.apply(q, tenant, s, action, p, actor, str(today()))
+                        p = dict(id=action)
+                elif action == "dispatch_control":
                     assurance.control(q, tenant, s, p, actor, bool(issuer))
+                    if issuer and p["mode"] == "Pause":
+                        autonomy.demote(
+                            q, tenant, s, "Dispatch paused", int(time.time())
+                        )
                     p = {"id": p["mode"]}
                 elif action == "peer_import":
                     assurance.import_peer(s, p, today(), tenant)
@@ -190,6 +226,15 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                 elif action == "policy_import":
                     suite.ingest(s, p, today())
                 elif action in suite.ACTIONS:
+                    if issuer and (
+                        action == "auth_send"
+                        or (
+                            action == "follow_schedule" and p.get("mode") == "Automatic"
+                        )
+                    ):
+                        autonomy.require_send(
+                            q, tenant, s, str(today()), action == "follow_schedule"
+                        )
                     suite.apply(s, action, p, today(), actor, tenant, bool(issuer))
                     if action in ("publish_rule", "screen", "audit_batch"):
                         records = {
@@ -270,6 +315,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         if action in ("dispatch", "inquiry"):
                             if not payer.configured(tenant):
                                 raise ValueError("Connect an approved partner first")
+                            if issuer:
+                                autonomy.require_send(q, tenant, s, str(today()))
                             payer.queue(row, action, p, today(), actor)
                         else:
                             if action == "resolve":
@@ -291,6 +338,15 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                                 != (suite.rule(s, row) or {}).get("id")
                             ):
                                 p = dict(p, action="cancel")
+                            if action == "payer_start" and issuer:
+                                x = row["requests"][-1]
+                                autonomy.require_send(
+                                    q,
+                                    tenant,
+                                    s,
+                                    str(today()),
+                                    x["kind"] == "status" and not x.get("manual"),
+                                )
                             if action == "payer_start" and s.get("paused"):
                                 raise ValueError("Partner dispatch paused")
                             payer.update(row, p, dt.datetime.now(dt.timezone.utc))
@@ -397,6 +453,7 @@ def api():
             if (
                 data["action"] in d.admin
                 or data["action"] in suite.ADMIN
+                or data["action"] in autonomy.ACTIONS
                 or data["action"]
                 in ("dispatch_control", "evidence_link", "peer_import", "import_278")
             ) and "admin" not in roles:
@@ -414,11 +471,20 @@ def api():
                     data["action"] == "dispatch_control"
                     and data["fields"].get("mode") == "Pause"
                 )
+                and data["action"] != "mode_restrict"
                 and not billing.CARE
             ):
                 with db() as q:
                     if not billing.valid(q, tenant):
                         abort(app.response_class("Payment required", status=402))
+            if (
+                data["action"]
+                in ("mode_request", "mode_approve", "status_once", "slo_import")
+                and not issuer
+            ):
+                abort(403)
+            if data["action"] == "mode_approve" and "operations_reviewer" not in roles:
+                abort(403)
             if data["action"] in ("dispatch", "inquiry") and not issuer:
                 abort(403)
             if issuer and data["action"] == "remit" and "edi_operator" not in roles:
@@ -493,6 +559,8 @@ def display(s, tenant=None):
                     member["slots"]
                 )
     out["suite"] = suite.dashboard(s, today(), tenant)
+    with db() as q:
+        out["suite"]["supervisor"] = autonomy.status(q, tenant, s, str(today()))
     return out
 
 
@@ -542,6 +610,11 @@ def staticfile(name="index.html"):
 
 
 def sweep():
+    if issuer:
+        try:
+            autonomy.sync_report(change)
+        except Exception:
+            app.logger.error("SLO import failed. Check signed monitoring artifact.")
     with db() as q:
         tenants = q("SELECT tenant FROM spaces").fetchall()
     for (tenant,) in tenants:

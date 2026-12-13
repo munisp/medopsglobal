@@ -5,6 +5,8 @@ apisixRoute: true
 scheduler: temporal
 consumer: true
 production: true
+sloAuthority: medops-monitor-authority
+sloReport: medops-monitor-report
 ediSecret: medops-global-edi
 ediCatalogClaim: medops-global-codes
 ediAuthority: medops-global-approval

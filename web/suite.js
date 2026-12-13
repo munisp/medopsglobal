@@ -2,6 +2,12 @@
 let tab='Claims'
 const proc=['payer|Payer or plan key','procedure|Procedure identifier'], units='units|Units|number', dates=['start|Effective from|date','end|Effective through|date'], checks=['eligibility|Eligibility|Verified/Inactive/Unknown','records|Documentation|Complete/Missing'], verify='check|Independent evidence review|Verified/'
 Object.assign(cfg.forms,{
+ slo_import:['Refresh signed service measurements','packet|Signed monitoring envelope (JSON)|long'],
+ mode_request:['Request next phase','mode|Requested phase|supervised/exception','ticket|Change reference'],
+ mode_approve:['Approve next phase','mode|Reviewed phase|supervised/exception','ticket|Independent review reference'],
+ mode_reject:['Reject phase request','ticket|Review reference'],
+ mode_restrict:['Return to shadow','ticket|Incident or review reference'],
+ status_once:['Request claim status once','reference|Authorized partner reference','check|Release this status inquiry|Authorized/'],
  dispatch_control:['Control outbound work','mode|New payer and X12 dispatches|Pause/Resume','ticket|Change ticket or incident reference'],
  peer_import:['Import approved benchmark','packet|Signed JSON envelope|long'],
  evidence_link:['Link FHIR evidence','document|Final DocumentReference ID from original EOB endpoint'],
@@ -38,7 +44,7 @@ const view=window.productsView=()=>{
  function section(title,sub,tools=''){html+='<label>MEDOPS GLOBAL / '+esc(tab.toUpperCase())+'</label><h1>'+title+'</h1><p>'+sub+'</p><div class="actions">'+tools+'</div>'}
  if(tab==='Recover'){
    section('Recover','Build evidence-backed appeals and schedule follow-ups. Review the resulting packet in Claims and the specialist checklists in Agents.')
-   html+=s.claims.filter(c=>c.status!=='Closed').sort((a,b)=>Number(b.alert)-Number(a.alert)||a.due.localeCompare(b.due)).map(c=>row(c.name+' · '+c.payer+' · '+usd(c.open),c.status+' · '+c.owner+' · Due '+c.due+(c.next?' · Follow-up '+c.next:''),(['Investigate','Review'].includes(c.status)?btn('team_appeal',c.id)+(c.ehr?btn('evidence_link',c.id):''):'')+btn('follow_schedule',c.id)+btn('open',c.id,'View claim'),c.alert?'Follow-up due':'')).join('')||empty
+   html+=s.claims.filter(c=>c.status!=='Closed').sort((a,b)=>Number(b.alert)-Number(a.alert)||a.due.localeCompare(b.due)).map(c=>row(c.name+' · '+c.payer+' · '+usd(c.open),c.status+' · '+c.owner+' · Due '+c.due+(c.next?' · Follow-up '+c.next:''),(['Investigate','Review'].includes(c.status)?btn('team_appeal',c.id)+(c.ehr?btn('evidence_link',c.id):''):'')+btn('follow_schedule',c.id)+(c.status==='Filed'&&!state.demo&&s.supervisor.effective!=='shadow'?btn('status_once',c.id):'')+btn('open',c.id,'View claim'),c.alert?'Follow-up due':'')).join('')||empty
  }
  if(tab==='Audit'){
    section('Audit','Compare historical remittances against dated fee schedules. Review patient responsibility and other offsets before opening a recovery case.',btn('publish_rule')+btn('contract_advanced')+btn('audit_batch')+btn('example','','Download input example'))
@@ -73,7 +79,13 @@ const view=window.productsView=()=>{
  if(tab==='Reliability'){
    const m=s.assurance,percent=n=>n==null?'Insufficient data':(100*n).toFixed(1)+'%'
    section('Automation reliability','Pause stops new payer and X12 dispatches. Already-started work and inbound reconciliation can continue.',btn('dispatch_control'))
-   html+='<div class="summary">'+(m.paused?'Dispatch paused':'Dispatch permitted subject to release controls')+'</div>'
+   const a=s.supervisor
+   html+='<div class="summary">'+(m.paused?'Dispatch paused':'Dispatch permitted only within the effective mode')+' · '+esc(a.effective.toUpperCase())+'</div>'
+   const tools=(state.demo?'':btn('slo_import')+(a.pending?btn('mode_approve')+btn('mode_reject'):a.mode==='exception'?'':btn('mode_request')))+(a.mode!=='shadow'?btn('mode_restrict'):'')
+   html+=row('Configured mode · '+a.mode+(a.pending?' · Pending '+a.pending:''),a.end?'Last signed window ended '+new Date(a.end*1000).toISOString()+' · '+a.phase:'No current signed measurement window',tools,a.issues.join(' • ')||(a.incident||''))
+   html+='<h2>Production targets · rolling 30 days</h2><div class="targets">'+a.checks.map(x=>row(x.label+' · '+x.target,x.observed,'',x.status==='Pass'?'':x.status)).join('')+'</div>'
+   html+='<h2>Operating responsibilities</h2><p>Automated steps and required reviews. Counts show outstanding detected items.</p>'
+   html+='<div class="targets">'+a.workers.map(([name,work,review])=>row(name,work+' · '+review,'',a.counts[name]?a.counts[name]+' open':'')).join('')+'</div>'
    html+='<h2>Partner request states</h2>'+row('Current snapshot',Object.entries(m.partner).map(([key,n])=>key+' '+n).join(' · ')||'No partner requests')
    html+='<h2>Denial prediction at the first eligible screen</h2>'
    html+=row(m.cases+' later outcomes · '+m.denied+' denials',m.unscored+' without a prospective score · Precision '+percent(m.precision)+' · Recall '+percent(m.recall),'',m.false_negatives+' missed denials · '+m.false_positives+' false alerts')
@@ -100,9 +112,9 @@ $('workspace').onclick=e=>{
  show(op)
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(op==='audit_batch'){
+ if(op==='audit_batch'||op==='slo_import'){
   const file=document.createElement('input');file.type='file';file.accept='.json'
-  file.onchange=async()=>{if(file.files.length)form.elements.batch.value=await file.files[0].text()}
+  file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)
  }
 }
