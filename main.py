@@ -1,5 +1,6 @@
 import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
+from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
@@ -7,6 +8,7 @@ import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
+import experience, notifications
 import access, billing, agents, specialist, requests
 
 app = Flask(__name__, static_folder=None)
@@ -58,6 +60,7 @@ with db() as q:
     )
     integrations.init(q)
     stream.init(q)
+    experience.init(q)
     exchange.init(q)
 
 
@@ -70,7 +73,9 @@ def local_demo():
         abort(403)
 
 
-def identity():
+def identity(portal=None):
+    if not issuer and portal:
+        return "sandbox", "demo-" + portal, [portal]
     if not issuer:
         return "sandbox", "operator", ["admin"]
     try:
@@ -87,10 +92,24 @@ def identity():
         if (
             not isinstance(claims["tenant"], str)
             or not claims["tenant"]
-            or not set(roles) & {"admin", "operator", "reader"}
+            or (
+                portal
+                and (
+                    portal not in roles or set(roles) & {"admin", "reader", "operator"}
+                )
+            )
+            or (
+                not portal
+                and (
+                    set(roles) & set(experience.EXTERNAL)
+                    or not set(roles) & {"admin", "operator", "reader"}
+                )
+            )
         ):
             abort(403)
         return claims["tenant"], claims["sub"], roles
+    except Forbidden:
+        raise
     except Exception:
         abort(401)
 
@@ -171,6 +190,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     return s, n
             if rev is not None and rev != n:
                 raise ValueError("Another update arrived. Refresh and retry.")
+            prior_alerts = experience.alert_keys(s)
             if action == "tick":
                 reconciled = billing.reconcile(q, s, tenant, today())
                 tripped = (
@@ -193,7 +213,9 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in regulatory.ACTIONS:
+                if action in experience.ACTIONS:
+                    experience.apply(s, action, p, actor, today())
+                elif action in regulatory.ACTIONS:
                     try:
                         regulatory.apply(
                             s, action, p, actor, bool(issuer), today(), tenant
@@ -466,6 +488,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                 ),
                 rev=n,
             )
+            if experience.alert_keys(s) - prior_alerts:
+                notifications.enqueue(q, tenant)
             ops.notify(q, event)
             s["history"] = ([event] + s.get("history", []))[:100]
             if key:
@@ -570,6 +594,12 @@ def api():
             ):
                 abort(403)
             op = data["action"]
+            if (
+                op == "portal_request"
+                or (op in experience.ADMIN and "admin" not in roles)
+                or (op == "map_region" and "Risk" not in enabled)
+            ):
+                abort(403)
             if op in regulatory.ACTIONS:
                 required = (
                     "filing_reviewer"
@@ -706,6 +736,7 @@ def api():
             rev=n,
             history=s.get("history", []),
             demo=not issuer,
+            experience=experience.panel(s, today(), roles, enabled, bool(issuer)),
             read_only=not bool(set(roles) & {"admin", "operator"}),
         )
     except (
@@ -865,6 +896,68 @@ def sweep():
         payer.work(db, change, True)
     agents.work(db, 5)
     ops.drain(db)
+    notifications.drain(db)
+
+
+def products_for(tenant):
+    if issuer and os.getenv("REQUIRE_PAYMENT", "1") == "1":
+        with db() as q:
+            return billing.products(q, tenant)
+    return billing.PRODUCTS
+
+
+experience.install(
+    app,
+    db,
+    lambda: identity(),
+    lambda role: identity(role),
+    change,
+    lambda: today(),
+    products_for,
+)
+
+
+@app.route("/mobile/tasks", methods=["GET", "POST"])
+def mobile_tasks():
+    tenant, actor, roles = identity()
+    if not set(roles) & {"admin", "operator"} or "Revenue" not in products_for(tenant):
+        abort(403)
+    try:
+        if request.method == "POST":
+            p = request.get_json()
+            action = p["action"]
+            fields = p["fields"]
+            key = request.headers.get("Idempotency-Key", "")
+            if (
+                action not in ("note", "prepare", "escalate")
+                or not key
+                or len(key) > 100
+            ):
+                abort(400)
+            if not isinstance(fields, dict) or not all(
+                isinstance(v, str) for v in fields.values()
+            ):
+                abort(400)
+            s, n = change(tenant, actor, action, fields, int(p["rev"]), key)
+        else:
+            s, n = change(tenant, actor)
+        tasks = [
+            dict(
+                id=c["id"],
+                name=c["name"],
+                due=c["due"],
+                owner=c["owner"],
+                status=c["state"],
+                escalated=bool(c.get("escalation", {}).get("active")),
+            )
+            for c in s["items"]
+            if c["state"] != "Closed" and not payer.pending(c)
+        ]
+        response = jsonify(revision=n, tasks=sorted(tasks, key=lambda c: c["due"]))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return dict(error="Refresh and check the current claim before retrying."), 409
 
 
 if __name__ == "__main__":

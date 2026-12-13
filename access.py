@@ -44,11 +44,18 @@ def install(app, db, issuer):
 
     @app.get("/login")
     def login():
+        destination = request.args.get("portal")
+        session["destination"] = (
+            "/portal.html?role=" + destination
+            if destination in ("patient", "provider", "payer")
+            else "/"
+        )
         return oidc.authorize_redirect(origin + "/callback")
 
     @app.get("/callback")
     def callback():
         t = oidc.authorize_access_token()
+        destination = session.get("destination", "/")
         session.clear()
         session["sid"] = uuid.uuid4().hex
         with db() as q:
@@ -61,7 +68,7 @@ def install(app, db, issuer):
                     int(time.time()) + min(3600, t["expires_in"]),
                 ),
             )
-        return redirect("/")
+        return redirect(destination)
 
     @app.post("/logout")
     def logout():

@@ -13,6 +13,7 @@
     <title>MedOps Global</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/workspace.css" />
+    <link rel="stylesheet" href="/experience.css" />
   </head>
   <body>
     <a class="jump" href="#content">Skip to content</a>
@@ -46,7 +47,8 @@
       <button id="quick" aria-label="Quick search Ctrl K">
         Find anything <kbd>⌘ K</kbd>
       </button>
-      <small id="mode" role="status">Connecting</small
+      <button id="inbox" data-page="Alerts">Alerts</button
+      ><small id="mode" role="status">Connecting</small
       ><button id="install" hidden>Install app</button>
       <button id="refresh" aria-label="Refresh data" title="Refresh data">
         ↻
@@ -67,6 +69,11 @@
             <div id="top"></div>
           </div>
         </section>
+        <div id="strip">
+          <span id="live" role="status">Connecting…</span
+          ><button id="custom">Customize</button
+          ><button data-page="Insights">Reports &amp; forecast →</button>
+        </div>
         <section id="stats" aria-label="Key measures"></section>
         <section id="insights" aria-label="Analytics"></section>
         <section class="bar">
@@ -119,6 +126,8 @@
     <script src="/app.js"></script>
     <script src="/exchange.js"></script>
     <script src="/dashboard.js"></script>
+    <dialog id="edit" aria-label="Workspace settings"></dialog>
+    <script src="/experience.js"></script>
     <script src="/suite.js"></script>
   </body>
 </html>

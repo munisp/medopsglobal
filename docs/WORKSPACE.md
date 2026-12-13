@@ -2,7 +2,7 @@
 
 [Desktop dashboard](Overview.png) · [Mobile web dashboard](Phone.png)
 
-The overview starts with revenue. The selector changes the questions and shortcuts shown to existing users. It does not grant permissions. All amounts use USD. A refresh retrieves the current snapshot. A successful save reloads balances, flags and charts. These screens do not stream changes from other users.
+The overview starts with revenue. The selector changes the questions and shortcuts shown to existing users. It does not grant permissions. All amounts use USD. A refresh retrieves the current snapshot. A successful save reloads balances, flags and charts. The staff gateway streams revision notices for automatic refresh on eligible views. See the [operations guide](EXPERIENCE.md).
 
 | Perspective | What to look for | Next action |
 |---|---|---|
@@ -14,7 +14,7 @@ The overview starts with revenue. The selector changes the questions and shortcu
 
 Select **Claims** to import files and work directly in the queue. Search by reference, payer or owner. Use the sort menu to put the earliest deadline or largest open amount first. The filter chip resets queue filters. Dashboard totals always cover the workspace, even when the queue is filtered. Due within three days includes past-due items. The ring displays the share of open dollars, while the operations and clinical bars count open claims. No synthetic historical trends are extrapolated from the snapshot.
 
-Press Ctrl+K or Command+K for quick search. On phones use the bottom bar for Overview, Claims, Search and More. Escape closes the drawer. Role permissions are enforced by the API. The dashboards are for existing workforce accounts. Patients, payers and external partners have no new access.
+Press Ctrl+K or Command+K for quick search. On phones use the bottom bar for Overview, Claims, Search and More. Escape closes the drawer. Role permissions are enforced by the API. The dashboards are for workforce accounts. External users access only the [claim portals](EXPERIENCE.md) through an explicit grant.
 
 ## Install the web app
 
@@ -24,7 +24,7 @@ The service worker returns an offline message on root navigation if the network 
 
 ## iOS and Android companion
 
-The React Native project in mobile uses Expo. It shows read-only organization totals, open balances by reason and counts by status. Risk and Quality totals require the corresponding plan access and admin role. GET /mobile/overview authenticates with the same audience, tenant and roles as the web API. It returns no claim IDs, patient fields, payer breakdowns, staff names or documents. The native app holds its bearer token in memory and locks on backgrounding. Lock clears local state. The system browser's identity-provider session may still be active.
+The React Native project in mobile uses Expo. It shows organization totals, open balances by reason and counts by status. Risk and Quality totals require the corresponding plan access and admin role. GET /mobile/overview authenticates with the same audience, tenant and roles as the web API. It returns no claim IDs, patient fields, payer breakdowns, staff names or documents. Operators can also open Work to fetch a separate task list and confirm assignment changes, internal preparation or escalation. The native app holds its bearer token in memory and locks on backgrounding. Lock clears local state. The system browser's identity-provider session may still be active.
 
 1. From mobile run npm ci. Run npm run bundle to export both Hermes bundles. Use npm run ios on a configured macOS development host or npm run android with the Android SDK. The unconfigured build offers a synthetic preview. A production build needs all three environment variables below.
 2. Register a public OIDC client with authorization code and PKCE S256. Use the standalone callback medopsglobal://callback. Confirm ownership of the proposed com.medopsglobal.companion identifiers before signing. Include the MedOps API audience and its client roles, tenant and subject claims. Keep client secrets out of the app.

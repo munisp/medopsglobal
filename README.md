@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Insights, alerts and external portals](docs/EXPERIENCE.md) · [Analytics preview](docs/Insights.png) · [Patient preview](docs/Patient.png)
+
 [Dashboards, PWA and native app](docs/WORKSPACE.md) · [Desktop preview](docs/Overview.png) · [Phone preview](docs/Phone.png)
 
 [CMS encounter files, MY 2026 reporting and receipt reconciliation](docs/REGULATORY.md)

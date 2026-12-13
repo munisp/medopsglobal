@@ -1,6 +1,6 @@
 import os, subprocess, tempfile, time, json
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as p:
     b = p.chromium.launch(
@@ -55,6 +55,84 @@ with sync_playwright() as p:
                 assert page.locator("#panel h2").inner_text() == "PT-100"
                 assert page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
                 assert page.evaluate("caches.keys()") == []
+
+                def open_page(name):
+                    if width < 961:
+                        page.click("#more")
+                    page.click('[data-tab="' + name + '"]')
+
+                open_page("Overview")
+                page.click("#custom")
+                page.select_option("#edit [name=card3]", label="Hidden")
+                page.click("#edit .primary")
+                page.wait_for_selector("#edit", state="hidden")
+                page.reload()
+                expect(page.locator("#stats button")).to_have_count(3)
+                open_page("Insights")
+                page.fill("#ask input", "How many open claims by payer?")
+                page.click("#ask button")
+                page.wait_for_selector("#conversation p")
+                assert "4" in page.locator("#conversation").inner_text()
+                page.click("[data-ux=save]")
+                page.fill("#edit [name=name]", "Payer mix")
+                page.click("#edit .primary")
+                page.wait_for_selector("[data-ux=load]")
+                with page.expect_download() as report:
+                    page.click("[data-ux=csv]")
+                assert "Summit Health" in report.value.path().read_text()
+                open_page("Sharing")
+                page.click("[data-ux=grant]")
+                page.fill("[name=subject]", "demo-patient")
+                page.fill("[name=authorization]", "check")
+                import datetime
+
+                page.fill(
+                    "[name=expires]",
+                    str(datetime.date.today() + datetime.timedelta(days=5)),
+                )
+                page.click("#edit .primary")
+                page.wait_for_selector("[data-ux=revoke]")
+                peer = b.new_page()
+                peer.goto(
+                    page.url.split("/#")[0].rstrip("/") + "/portal.html?role=patient"
+                )
+                peer.on("dialog", lambda dialog: dialog.accept())
+                peer.click("#cards button", timeout=5000)
+                peer.wait_for_selector(
+                    "text=Your request is awaiting review.", timeout=5000
+                )
+                page.click("#refresh")
+                expect(page.locator("#inbox")).to_contain_text("2")
+                page.click("[data-ux=revoke]")
+                page.click("#edit .primary")
+                page.wait_for_selector("#edit", state="hidden")
+                peer.click("#reload")
+                peer.wait_for_selector("text=No active grants", timeout=5000)
+                peer.close()
+                open_page("Claims")
+                page.click("[data-ux=escalate]")
+                page.click("#edit .primary")
+                page.wait_for_selector("#edit", state="hidden")
+                page.click("[data-ux=journey]")
+                page.wait_for_selector(".journey li")
+                page.click("#dismissEdit")
+                page.click("#inbox")
+                page.click("[data-ux=ack]")
+                page.click("#edit .primary")
+                page.wait_for_selector("[data-ux=resolve]")
+                open_page("Overview")
+                other = b.new_page()
+                other.goto(page.url)
+                other.wait_for_selector(".row")
+                other.locator(".row").nth(1).click()
+                other.click("[data-ux=escalate]")
+                other.click("#edit .primary")
+                other.wait_for_selector("#edit", state="hidden")
+                target = other.evaluate("state.rev")
+                other.close()
+                expect(page.locator("#inbox")).to_contain_text("4", timeout=20000)
+                assert page.evaluate("state.rev") == target
+                open_page("Claims")
 
                 def act(k, *values):
                     page.locator(
@@ -194,6 +272,15 @@ with sync_playwright() as p:
                 act("plan_load")
                 act("plan_review", "P1", "Verified")
                 page.wait_for_selector("text=6 of 12 met")
+                tab("Map")
+                page.click("[data-ux=mapping]")
+                page.select_option("#edit [name=region]", label="MD")
+                page.fill("#edit [name=source]", "Sample mapping")
+                page.click("#edit .primary")
+                page.wait_for_selector("#edit", state="hidden")
+                page.click("[data-ux=region][data-arg=MD]")
+                assert "members" in page.locator("#place").inner_text()
+                tab("Population")
                 c = page.evaluate("state.suite.intelligence.charts[0]")
                 label = " · ".join(c[k] for k in ("claim", "service", "source", "id"))
                 act("iq_link", "M1", "Risk", "A", label, "1", "REF1", "Matched")

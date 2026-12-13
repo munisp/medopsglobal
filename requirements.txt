@@ -7,3 +7,4 @@ Authlib==1.9.11
 requests==2.34.2
 pyx12==4.1.0
 lxml==6.1.1
+pywebpush==2.5.0

@@ -9,7 +9,7 @@ $('top').innerHTML=buttons(cfg.top)
 function download(name,data){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
-async function sync(fields){
+async function sync(fields,background=false){
  if(fields&&!navigator.onLine)throw Error('Offline. Reconnect and review before saving.')
  let headers={'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()}
  if(token)headers.Authorization='Bearer '+token
@@ -17,7 +17,9 @@ async function sync(fields){
  if(res.status===401&&!fields){location.assign('/login');return}
  if(res.status===409)throw Error('The workspace changed. Refresh, review the latest data and try again.')
  if(res.status===402)throw Error('An active subscription is required. Open Billing.');if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'Request failed • '+res.status)
- state=await res.json()
+ const fresh=await res.json()
+ if(background&&(busy||document.querySelector("dialog[open]")||fresh.rev<=state.rev||!experience.safe()))return
+ state=fresh
  if(fields&&action==='rq_export'&&state.suite?.export){
    const result=state.suite.export
    download('MedOps-'+result.report.product+'-'+result.approval.digest.slice(0,12)+'.json',JSON.stringify(result,null,2))
@@ -44,6 +46,7 @@ function render(){
  if(state.remittance?.length)$('panel').innerHTML+='<details open><summary>Latest remittance review</summary><pre>'+esc(state.remittance.map(m=>m.claim+' • USD '+(m.paid_cents/100).toFixed(2)+' • '+m.review).join('\n'))+'</pre></details>'
  if(state.directory)$('panel').innerHTML+='<details><summary>Profile & library</summary><pre>'+esc(state.profile)+'\n'+esc(state.directory.map(x=>[x.name,x.skills,x.proof].join(' • ')).join('\n'))+'</pre></details>'
  if(r&&state.demo===false&&!state.portal)$('panel').insertAdjacentHTML('beforeend','<p>Assignment ID • '+esc(r.id)+'</p>')
+ if(r)experience.claim(r)
  if(r)$('save').onclick=()=>download(r.id+'.txt',r.report)
 }
 const modal=document.querySelector('dialog'),form=document.querySelector('form')

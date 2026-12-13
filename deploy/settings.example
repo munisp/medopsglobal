@@ -56,3 +56,9 @@ MEDOPS_IQ_AUTHORITY=
 # MEDOPS_PRODUCTS_GROUP=Revenue,Integrity
 # MEDOPS_PRODUCTS_ENTERPRISE=Revenue,Integrity
 # For hybrid pricing use STARTER, PROFESSIONAL, GROWTH and ENTERPRISE suffixes.
+# Optional assistant routes a vocabulary-filtered question to MODEL_URL over HTTPS.
+MEDOPS_ANALYTICS_MODEL=disabled
+# Optional Web Push. Configure contact and private key only on the dispatch worker.
+MEDOPS_VAPID_PUBLIC=
+MEDOPS_VAPID_PRIVATE=
+MEDOPS_VAPID_CONTACT=

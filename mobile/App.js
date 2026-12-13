@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
+  Alert,
+  TextInput,
   Linking,
   Pressable,
   RefreshControl,
@@ -11,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import * as Auth from "expo-auth-session";
+import * as Crypto from "expo-crypto";
 import * as Browser from "expo-web-browser";
 
 Browser.maybeCompleteAuthSession();
@@ -84,7 +87,230 @@ function Bar({ label, value, part }) {
     </View>
   );
 }
-function Summary({ data, reload, busy, quit, stamp }) {
+function Worklist({ session, demo }) {
+  const [work, setWork] = useState(null),
+    [msg, setMsg] = useState(""),
+    [draft, setDraft] = useState(null),
+    [busy, setBusy] = useState(false);
+  const inflight = useRef(null);
+  async function request(input) {
+    if (inflight.current || !session.current) return;
+    if (demo) {
+      setWork({
+        revision: 0,
+        tasks: [
+          {
+            id: "synthetic",
+            name: "PT-100",
+            owner: "Ari",
+            due: "2026-12-15",
+            status: "Investigate",
+          },
+        ],
+      });
+      return;
+    }
+    const c = new AbortController();
+    inflight.current = c;
+    setBusy(true);
+    const timer = setTimeout(() => c.abort(), 15000);
+    try {
+      const res = await fetch(origin + "/mobile/tasks", {
+        method: input ? "POST" : "GET",
+        cache: "no-store",
+        credentials: "omit",
+        headers: {
+          Authorization: "Bearer " + session.current,
+          "Content-Type": "application/json",
+          "Idempotency-Key": Crypto.randomUUID(),
+        },
+        signal: c.signal,
+        body: input ? JSON.stringify(input) : undefined,
+      });
+      if (!res.ok) {
+        setMsg(
+          res.status === 403
+            ? "An active subscription and operator access are required."
+            : "Refresh and verify the latest claim before retrying.",
+        );
+        setWork(null);
+        return;
+      }
+      const next = await res.json();
+      if (session.current) {
+        setWork(next);
+        setMsg(
+          input ? "Change recorded. Refresh the overview for new totals." : "",
+        );
+        setDraft(null);
+      }
+    } catch {
+      setWork(null);
+      setMsg(
+        "Connection interrupted. Refresh and check whether any change was recorded.",
+      );
+    } finally {
+      clearTimeout(timer);
+      inflight.current = null;
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    request();
+    return () => inflight.current?.abort();
+  }, []);
+  function submit() {
+    const { task, action, reason, owner, due } = draft;
+    if (action !== "escalate" && !reason.trim()) {
+      setMsg("Enter a reference or reason.");
+      return;
+    }
+    const fields = {
+      id: task.id,
+      ...(action === "note"
+        ? { note: reason, owner, due }
+        : action === "prepare"
+          ? { proof: reason }
+          : { category: "Supervisor review" }),
+    };
+    Alert.alert(
+      "Confirm " + task.name,
+      action === "prepare"
+        ? "Replace draft evidence and send for internal review?"
+        : action === "note"
+          ? "Update the assignment and deadline?"
+          : "Escalate for supervisor review?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Confirm",
+          onPress: () => request({ action, fields, rev: work.revision }),
+        },
+      ],
+    );
+  }
+  return (
+    <View style={{ gap: 12 }}>
+      <Text style={s.body}>
+        Open claims by deadline. Changes require confirmation.
+      </Text>
+      {msg !== "" && (
+        <Text accessibilityRole="alert" style={s.body}>
+          {msg}
+        </Text>
+      )}
+      {!work && (
+        <Button
+          disabled={busy}
+          title={busy ? "Loading…" : "Reload worklist"}
+          onPress={() => request()}
+        />
+      )}
+      {work?.tasks.length === 0 && <Text>No open tasks.</Text>}
+      {work && draft ? (
+        <View style={s.card}>
+          <Text style={s.logo}>{draft.task.name}</Text>
+          <Text style={s.body}>
+            {draft.action === "note"
+              ? "Reassign or update"
+              : draft.action === "prepare"
+                ? "Prepare internal appeal draft"
+                : "Escalate for supervisor review"}
+          </Text>
+          {(draft.action === "note"
+            ? ["owner", "due", "reason"]
+            : draft.action === "prepare"
+              ? ["reason"]
+              : []
+          ).map((k) => {
+            const label =
+              k === "due"
+                ? "Deadline YYYY-MM-DD"
+                : k === "owner"
+                  ? "Owner"
+                  : draft.action === "prepare"
+                    ? "Evidence references"
+                    : "Reason for update";
+            return (
+              <View key={k}>
+                <Text style={s.bold}>{label}</Text>
+                <TextInput
+                  style={{
+                    padding: 12,
+                    color: "#102843",
+                    borderColor: "#9bb3c5",
+                    borderWidth: 1,
+                    borderRadius: 8,
+                    minHeight: 48,
+                  }}
+                  accessibilityLabel={label}
+                  value={draft[k]}
+                  maxLength={k === "due" ? 10 : 250}
+                  onChangeText={(v) => setDraft({ ...draft, [k]: v })}
+                />
+              </View>
+            );
+          })}
+          <Button
+            title="Review change"
+            selected
+            disabled={busy}
+            onPress={submit}
+          />
+          <Button
+            title="Cancel"
+            disabled={busy}
+            onPress={() => setDraft(null)}
+          />
+        </View>
+      ) : (
+        work?.tasks.map((t) => (
+          <View style={s.card} key={t.id}>
+            <Text style={s.logo}>{t.name}</Text>
+            <Text style={s.body}>
+              {t.status} · {t.owner} · {t.due}
+            </Text>
+            {t.escalated && <Text style={s.bold}>Escalated</Text>}
+            {!demo && (
+              <View style={s.line}>
+                {[
+                  "note",
+                  ...(["Investigate", "Review"].includes(t.status)
+                    ? ["prepare"]
+                    : []),
+                  ...(t.escalated ? [] : ["escalate"]),
+                ].map((k) => (
+                  <Button
+                    key={k}
+                    title={
+                      {
+                        note: "Update",
+                        prepare: "Prepare",
+                        escalate: "Escalate",
+                      }[k]
+                    }
+                    onPress={() => {
+                      setMsg("");
+                      setDraft({
+                        task: t,
+                        action: k,
+                        owner: t.owner,
+                        due: t.due,
+                        reason: "",
+                      });
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+function Summary({ session, data, reload, busy, quit, stamp }) {
   const [tab, setTab] = useState("Revenue");
   const reviews = tab === "Reviews" && data.reviews;
   const counts = tab === "Queues";
@@ -103,25 +329,32 @@ function Summary({ data, reload, busy, quit, stamp }) {
         {data.demo ? "SYNTHETIC PREVIEW" : "UPDATED " + stamp}
       </Text>
       <Text accessibilityRole="header" style={s.title}>
-        {reviews
-          ? "Risk & quality"
-          : counts
-            ? "Open queues"
-            : "Revenue overview"}
+        {tab === "Work"
+          ? "My worklist"
+          : reviews
+            ? "Risk & quality"
+            : counts
+              ? "Open queues"
+              : "Revenue overview"}
       </Text>
       <View style={s.line}>
-        {["Revenue", "Queues", ...(data.reviews ? ["Reviews"] : [])].map(
-          (k) => (
-            <Button
-              key={k}
-              title={k}
-              selected={tab === k}
-              onPress={() => setTab(k)}
-            />
-          ),
-        )}
+        {[
+          "Revenue",
+          "Queues",
+          "Work",
+          ...(data.reviews ? ["Reviews"] : []),
+        ].map((k) => (
+          <Button
+            key={k}
+            title={k}
+            selected={tab === k}
+            onPress={() => setTab(k)}
+          />
+        ))}
       </View>
-      {reviews ? (
+      {tab === "Work" ? (
+        <Worklist session={session} demo={data.demo} />
+      ) : reviews ? (
         Object.entries(reviews).map(([k, v]) => (
           <View key={k} style={s.card}>
             <Text style={s.logo}>{k}</Text>
@@ -274,6 +507,7 @@ function Session() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f7fb" }}>
       {data ? (
         <Summary
+          session={session}
           data={data}
           busy={busy}
           reload={data.demo ? () => {} : load}
@@ -290,8 +524,8 @@ function Session() {
           <Text style={s.meta}>MEDOPS GLOBAL</Text>
           <Text style={s.title}>Your practice at a glance</Text>
           <Text style={s.body}>
-            Review balances, open queues and quality work. Use the full
-            workspace for individual records and approvals.
+            Review balances, open queues and quality work. Operators can update
+            claims and escalate reviews. Use the full workspace for approvals.
           </Text>
           {configured ? (
             <Button

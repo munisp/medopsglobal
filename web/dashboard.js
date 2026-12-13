@@ -1,11 +1,20 @@
 (() => {
   const groups = {
-    Workspace: ["Overview", "Claims", "Recover", "Audit", "Prevent"],
+    Workspace: [
+      "Overview",
+      "Insights",
+      "Alerts",
+      "Claims",
+      "Recover",
+      "Audit",
+      "Prevent",
+    ],
     "Clinical & quality": [
       "Specialties",
       "IQ",
       "Charts",
       "Population",
+      "Map",
       "Risk",
       "Quality",
     ],
@@ -13,6 +22,7 @@
       "Benchmarks",
       "Fees",
       "Practice",
+      "Sharing",
       "Outreach",
       "Reliability",
       "Connections",
@@ -39,6 +49,10 @@
     Reliability: "M2 12h5l3-8 4 16 3-8h5",
     Connections:
       "M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3",
+    Alerts: "M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20h4",
+    Insights: "M3 20h18M4 16l5-6 4 3 7-9m-6 0h6v6",
+    Map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15",
+    Sharing: "M4 5h16v14H4zM7 9h4m-4 4h10",
     clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
     search: "M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
     arrow: "M4 12h16m-6-6 6 6-6 6",
@@ -249,7 +263,8 @@
       links = ["Reliability", "Connections", "Practice", "Outreach"];
     }
     $("title").textContent = titles[mode];
-    $("stats").innerHTML = cards
+    $("stats").innerHTML = (window.layoutPrefs?.cards || [0, 1, 2, 3])
+      .map((i) => cards[i])
       .map(
         ([name, n, i, target]) =>
           '<button data-scope="' +
@@ -363,6 +378,13 @@
   }
   const dashboard = (window.dashboard = {
     pages: [],
+    configure(pref) {
+      if (pref.mode && (pref.mode !== "Quality" || state.suite.pathways))
+        mode = pref.mode;
+      if (pref.group) group = pref.group;
+      $("perspective").value = mode;
+      if ($("location").textContent === "Overview") analytics();
+    },
     update() {
       document.body.classList.toggle("readonly", state.read_only);
       claims = new Map(state.suite.claims.map((c) => [c.id, c]));
@@ -413,6 +435,7 @@
         : cfg.label;
       $("sub").hidden = home;
       $("title").textContent = cfg.title;
+      $("strip").hidden = !home;
       if (home) analytics();
       document
         .querySelectorAll("footer button")
@@ -562,7 +585,7 @@
     .forEach((b, i) =>
       b.insertAdjacentHTML(
         "afterbegin",
-        icon(["Overview", "Claims", "search", "more"][i]),
+        icon(["Overview", "Insights", "Alerts", "Claims", "search", "more"][i]),
       ),
     );
   function matches() {

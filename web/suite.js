@@ -94,7 +94,7 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- dashboard.layout(tab,['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
+ dashboard.layout(tab,['Insights','Alerts',...(state.experience.admin?['Sharing']:[]),...(state.suite.pathways?['Map']:[]),'Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
  const s=state.suite
  const practice=s.practice
  if(practice.brand){
@@ -293,6 +293,7 @@ const view=window.productsView=()=>{
    html+=s.claims.map(c=>row(c.name+' · '+(c.plan||'No agreement'),'Earned '+usd(c.fee)+' · Recorded '+usd(c.billed)+' · Difference '+usd(c.fee-c.billed),c.plan?(c.fee!==c.billed?btn('fee_issue',c.id,c.fee>c.billed?'Review fee':'Review credit'):''):c.status!=='Closed'?btn('fee_terms',c.id):'')).join('')||empty
  }
  $('workspace').innerHTML=html
+ experience.page(tab)
 }
 window.switchPage=name=>{
  if(!dashboard.pages.includes(name))return
