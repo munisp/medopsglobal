@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
-import suite
+import suite, assurance, clinical_links
 import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
@@ -177,7 +177,17 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action == "policy_import":
+                if action == "dispatch_control":
+                    assurance.control(q, tenant, s, p, actor, bool(issuer))
+                    p = {"id": p["mode"]}
+                elif action == "peer_import":
+                    assurance.import_peer(s, p, today(), tenant)
+                    p = {"id": "peer"}
+                elif action == "evidence_link":
+                    clinical_links.attach(s, p, actor)
+                elif action == "import_278":
+                    clinical_links.import_decision(q, tenant, s, p, actor, bool(issuer))
+                elif action == "policy_import":
                     suite.ingest(s, p, today())
                 elif action in suite.ACTIONS:
                     suite.apply(s, action, p, today(), actor, tenant, bool(issuer))
@@ -204,6 +214,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         and not billing.valid(q, tenant, p["id"])
                     ):
                         abort(app.response_class("Payment required", status=402))
+                    if action in ("approve", "file", "dispatch", "payer_start"):
+                        suite.check_contract(s, p)
                     if issuer and action in ["approve", "review", "sign"]:
                         row = next(
                             (r for r in s["items"] if r["id"] == p.get("id")), {}
@@ -279,6 +291,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                                 != (suite.rule(s, row) or {}).get("id")
                             ):
                                 p = dict(p, action="cancel")
+                            if action == "payer_start" and s.get("paused"):
+                                raise ValueError("Partner dispatch paused")
                             payer.update(row, p, dt.datetime.now(dt.timezone.utc))
                     else:
                         if issuer and action == "remit":
@@ -381,7 +395,10 @@ def api():
             if not set(roles) & {"operator", "admin"}:
                 abort(403)
             if (
-                data["action"] in d.admin or data["action"] in suite.ADMIN
+                data["action"] in d.admin
+                or data["action"] in suite.ADMIN
+                or data["action"]
+                in ("dispatch_control", "evidence_link", "peer_import", "import_278")
             ) and "admin" not in roles:
                 abort(403)
             if (
@@ -393,6 +410,10 @@ def api():
                 abort(400)
             if (
                 os.getenv("REQUIRE_PAYMENT", "1" if issuer else "0") == "1"
+                and not (
+                    data["action"] == "dispatch_control"
+                    and data["fields"].get("mode") == "Pause"
+                )
                 and not billing.CARE
             ):
                 with db() as q:
@@ -402,6 +423,23 @@ def api():
                 abort(403)
             if issuer and data["action"] == "remit" and "edi_operator" not in roles:
                 abort(403)
+            if data["action"] == "import_278" and (
+                not issuer or "edi_reviewer" not in roles
+            ):
+                abort(403)
+            if data["action"] == "evidence_link":
+                from common import find
+
+                existing, _ = change(tenant, actor)
+                case = find(existing["items"], data["fields"])
+                try:
+                    data["fields"]["_external"] = clinical_links.evidence(
+                        tenant, case["ehr"], case["name"], data["fields"]["document"]
+                    )
+                except (KeyError, requests.RequestException, ValueError, TypeError):
+                    return {
+                        "error": "Review FHIR endpoint, document and patient match"
+                    }, 422
             if data["action"] == "connector":
                 if "admin" not in roles:
                     abort(403)

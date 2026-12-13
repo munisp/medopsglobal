@@ -95,6 +95,7 @@ def fetch(p, tenant=None):
 
 def merge(s, p, data, t):
     apply(s, "fhir", dict(p, resource=json.dumps(data)), t)
+    s["items"][-1]["ehr"] = p.get("connection", "Default")
 
 
 def appeal_sections(case, evidence):
@@ -111,7 +112,14 @@ def appeal_sections(case, evidence):
         "Documentation": "Please identify any remaining documentation requirement after reviewing the cited records.",
         "Underpayment": "Please itemize the allowed amount, patient responsibility and contractual adjustments.",
     }
-    return [
+    docs = [
+        (
+            "FHIR evidence",
+            f"{d['connection']} DocumentReference/{d['document']} • SHA256 {d['digest']}",
+        )
+        for d in case.get("documents", [])
+    ]
+    return docs + [
         (
             "Coding review",
             f"Please review the billed service and associated coding evidence. {coding}",

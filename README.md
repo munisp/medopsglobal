@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Automation controls, reliability testing and pilot scorecard](docs/AUTONOMY.md)
+
 [Recover, Audit and Prevent — setup, workflow and limitations](docs/SUITE.md)
 
 **Staging candidate • X12 exchange**

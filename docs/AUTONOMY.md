@@ -1,0 +1,35 @@
+# Automation controls and pilot validation
+
+The Reliability screen reports partner request states and experimental risk measurements for this tenant. An empty history is insufficient evidence. Synthetic outcomes, CI duration and a clean recovery drill do not establish service availability, live payer acceptance, coding accuracy or financial benefit.
+
+## Operations
+
+An administrator can pause new EDI and partner dispatch starts using an incident reference. Pausing also stops scheduling automatic AR sends. It does not recall in-flight work, stop inbound retrieval or cancel queued requests. Reconcile outstanding requests, cancel obsolete work and inspect queued approvals before a different administrator resumes in deployed mode. Manual actions, internal jobs, read-only checks and other services including Stripe remain separate. Do not use this as a system-wide kill switch.
+
+Run PYTHONPATH=. python checks/dispatch_drill.py in a test environment. It exercises the queue, validation boundary and receiver checks with 1,000 synthetic eligibility requests in SQLite, a mocked validator and a mocked partner. Each of five branches runs 200 times. The drill includes 50 extra worker passes and a pause check. It cannot test simultaneous workers, real API availability, actual payer decisions, or delivery after a process crash. The mix of failures is deliberate. A receipt is not adjudication.
+
+## Evidence and authorization
+
+Use Recover → Link FHIR evidence on a claim imported through a named profile. The server checks the configured endpoint's R4 capability statement for read support, reads the active EOB and current final or amended DocumentReference, and compares relative Patient references. It keeps the resource ID, profile, protocol version and SHA-256 of the JSON. It does not retrieve external attachment URLs or retain the returned content. The previous draft is cleared. Rebuild the evidence packet and check the document's relevance, version, permission and medical reasoning independently. Matching a patient alone cannot establish case relevance. The profiles are not certified vendor apps.
+
+Use Prevent → Match 278 response with an admin and edi_reviewer account after staging a partner request and receiving its reply through X12. This feature accepts production records only in the deployed interface. It requires current signed route approval. Use the full file identifiers from the X12 download filenames. The supported subset is a single X217 request/response pair, one 0007 BHT (13/11), the same service reference in TRN 1/2 and Prevent, one IL member, X3 organization matching EDI_PAYER, a single SV1 HC line with integer UN quantity, and a single D8 date using 472 or AAH. Only one unambiguous HCR with A1 or A3 and a reference is proposed for review. Partial, pending, institutional or multi-service replies need manual interpretation. No automated determination, entitlement or care authorization results. Use the ordinary reviewed partner path for unsupported cases. Do not send a second request to resolve a missing receipt.
+
+## Pricing and benchmarking
+
+Under Audit choose Publish advanced contract. Unit pricing uses the allowed amount times units. Percent requires a decimal USD charge on each input line and a basis-point rate. Case requires a single contract for the entire encounter and applies its rate once. Send all lines for a case or secondary reduction in one batch with a shared opaque encounter identifier. The importer cannot infer missing lines. Each encounter uses one payer and service date. Different procedures can have different secondary factors. Rank unreduced line amounts descending with the line reference breaking ties. The highest ranks at full value, then each other line uses its own secondary factor with cent rounding. An 8000 factor means 80 percent is payable. The total flagged shortfall cannot exceed the encounter shortfall net of payments, patient amounts and offsets. Contract changes invalidate the entire group. No automatic repricing of open claims. Do not use for modifiers, capitation, DRG pricing, cross-date bundles or unknown exceptions.
+
+Benchmarks → Import approved benchmark accepts a JSON envelope with base64 payload and signature. The independent aggregator signs the exact JSON bytes using Ed25519 and administrators configure the raw base64 public key in MEDOPS_PEER_KEY. Only aggregate fields are retained. The example below shows the decoded payload shape. Replace dates and audience for the actual approved period.
+
+```json
+{"audience":"example","approved":true,"metric":"net_recovery_90d","specialty":"Orthopedics","end":"2026-10-01","expires":"2027-01-01","organizations":8,"cases":950,"rate_bps":5200}
+```
+
+Other specialty choices are Rehabilitation and Sports medicine. Minimums of five organizations and 100 cases are product defaults, not a finding of de-identification. Require independent privacy review, rights to use the data, consistent case definitions, appropriate suppression and governance before importing. The app does not send any tenant data to peers.
+
+## Validation and commercial pilot
+
+The first scored screen on or before the service date is frozen. Only later-day outcomes count. The original model remains advisory. The shadow model smooths each 20-point score band using earlier recorded outcomes and ten prior observations at the original predicted rate. Neither model approves or denies service. The dashboard reports precision, recall, false alerts, missed denials, observed and predicted rates, and mean squared probability error (Brier score). Drift compares denial incidence for forecasts in the last 30 days to older ones when both have at least 30 outcomes. Incomplete follow-up, changing payer mix and selective labels can bias every metric.
+
+Run python pilot_scorecard.py /restricted/pilot.csv using the [synthetic example format](pilot-outcomes.csv). Supply one distinct opaque case key per eligible denial, one route per practice and payer, and matching assisted and usual handling cohorts. Use identical 90-day windows. Supply integer cents net of reversals, measured minutes and nonnegative costs including apportioned fees. Track any duplicate filing, missed filing deadline or absolute unexplained difference. The script reports differences in net cash after costs, labor minutes and eligible amount per case. Review case mix and missing records independently. It cannot detect omitted cases.
+
+The default HOLD decision covers insufficient cohorts, incomplete windows, reported exceptions and nonpositive incremental net cash. At least 100 cases per arm per route and all checks passing allow review only. This is an operational starting point, not a statistical power calculation. Zero-event upper bounds assume independent representative trials with stable risk. The one-sided 95 percent upper bound is 1 minus 0.05 raised to the power 1/n. Never apply that interpretation to repetitive synthetic drills. The script has no release authority. Keep actual data and output outside Git.

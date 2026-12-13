@@ -2,8 +2,13 @@
 let tab='Claims'
 const proc=['payer|Payer or plan key','procedure|Procedure identifier'], units='units|Units|number', dates=['start|Effective from|date','end|Effective through|date'], checks=['eligibility|Eligibility|Verified/Inactive/Unknown','records|Documentation|Complete/Missing'], verify='check|Independent evidence review|Verified/'
 Object.assign(cfg.forms,{
+ dispatch_control:['Control outbound work','mode|New payer and X12 dispatches|Pause/Resume','ticket|Change ticket or incident reference'],
+ peer_import:['Import approved benchmark','packet|Signed JSON envelope|long'],
+ evidence_link:['Link FHIR evidence','document|Final DocumentReference ID from original EOB endpoint'],
+ import_278:['Match 278 response','outbound|Outbound EDI file ID','inbound|Inbound EDI file ID'],
  policy_review:['Review incoming policy','result|Decision|Publish/Reject'],
  publish_rule:['Publish rate and policy',...proc,...dates,'rate|Allowed USD per unit','units|Unit threshold|number','auth|Prior authorization|Required/Optional','version|Unique version','source|Reviewed contract or policy reference'],
+ contract_advanced:['Publish advanced contract',...proc,...dates,'method|Pricing method|Unit/Case/Percent','rate|Allowed USD per unit or case (0 for percent)','percent|Charge basis points (10000 if unused)','secondary|Secondary procedure basis points (10000 if unused)','units|Unit threshold|number','auth|Prior authorization|Required/Optional','version|Unique version','source|Contract evidence reference'],
  audit_batch:['Audit historical lines','batch|JSON array of historical service lines|long'],
  audit_refresh:['Reprice against current version'],
  auth_resolve:['Resolve authorization receipt','result|Confirmed receipt outcome|accepted/rejected/not_received','receipt|Confirmation ID','ticket|Independent evidence reference',verify],
@@ -26,21 +31,21 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- $('products').innerHTML=['Claims','Recover','Audit','Prevent','Benchmarks','Connections','Fees'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
+ $('products').innerHTML=['Claims','Recover','Audit','Prevent','Benchmarks','Connections','Fees','Reliability'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
  $('worklist').hidden=tab!=='Claims';$('workspace').hidden=tab==='Claims'
  const s=state.suite
  let html=''
  function section(title,sub,tools=''){html+='<label>MEDOPS GLOBAL / '+esc(tab.toUpperCase())+'</label><h1>'+title+'</h1><p>'+sub+'</p><div class="actions">'+tools+'</div>'}
  if(tab==='Recover'){
    section('Recover','Build evidence-backed appeals and schedule follow-ups. Review the resulting packet in Claims and the specialist checklists in Agents.')
-   html+=s.claims.filter(c=>c.status!=='Closed').sort((a,b)=>Number(b.alert)-Number(a.alert)||a.due.localeCompare(b.due)).map(c=>row(c.name+' · '+c.payer+' · '+usd(c.open),c.status+' · '+c.owner+' · Due '+c.due+(c.next?' · Follow-up '+c.next:''),(['Investigate','Review'].includes(c.status)?btn('team_appeal',c.id):'')+btn('follow_schedule',c.id)+btn('open',c.id,'View claim'),c.alert?'Follow-up due':'')).join('')||empty
+   html+=s.claims.filter(c=>c.status!=='Closed').sort((a,b)=>Number(b.alert)-Number(a.alert)||a.due.localeCompare(b.due)).map(c=>row(c.name+' · '+c.payer+' · '+usd(c.open),c.status+' · '+c.owner+' · Due '+c.due+(c.next?' · Follow-up '+c.next:''),(['Investigate','Review'].includes(c.status)?btn('team_appeal',c.id)+(c.ehr?btn('evidence_link',c.id):''):'')+btn('follow_schedule',c.id)+btn('open',c.id,'View claim'),c.alert?'Follow-up due':'')).join('')||empty
  }
  if(tab==='Audit'){
-   section('Audit','Compare historical remittances against dated fee schedules. Review patient responsibility and other offsets before opening a recovery case.',btn('publish_rule')+btn('audit_batch')+btn('example','','Download input example'))
+   section('Audit','Compare historical remittances against dated fee schedules. Review patient responsibility and other offsets before opening a recovery case.',btn('publish_rule')+btn('contract_advanced')+btn('audit_batch')+btn('example','','Download input example'))
    html+='<div class="summary">'+s.audits.length+' lines · '+usd(s.audits.filter(x=>!x.stale&&!x.claim).reduce((n,x)=>n+x.gap,0))+' potential unassigned variance</div>'
-   html+=s.audits.map(x=>row(x.name+' · '+x.payer+' · '+usd(x.gap)+' gap',x.service+' · '+x.procedure+' × '+x.units+' · Allowed '+usd(x.expected)+' · Paid '+usd(x.paid)+' · '+x.source,x.claim?btn('open',x.claim,'View claim'):x.stale?btn('audit_refresh',x.id):x.gap?btn('audit_open',x.id):'',x.stale?'Policy changed. Review contract.':x.balance===0?'Zero balance':'')).join('')
+   html+=s.audits.map(x=>row(x.name+' · '+x.payer+' · '+usd(x.gap)+' gap',x.service+' · '+x.procedure+' × '+x.units+' · '+(x.method||'Unit')+' '+(x.factor??10000)/100+'% · Allowed '+usd(x.expected)+' · Paid '+usd(x.paid)+' · '+x.source,x.claim?btn('open',x.claim,'View claim'):x.stale?btn('audit_refresh',x.id):x.gap?btn('audit_open',x.id):'',x.stale?'Policy changed. Review contract.':x.balance===0?'Zero balance':'')).join('')
    if(s.proposals.length)html+='<h2>Incoming policy updates</h2>'+s.proposals.map(x=>row(x.payer+' · '+x.procedure+' · '+x.version,x.source+' · '+x.start+' – '+x.end+' · '+usd(x.rate)+' per unit · Limit '+x.limit+' · Authorization '+x.auth,btn('policy_review',x.id))).join('')
-   html+='<h2>Contract and policy history</h2>'+([...s.rules].reverse().map(x=>row(x.payer+' · '+x.procedure+' · '+x.version,x.start+' – '+x.end+' · '+usd(x.rate)+'/unit · Limit '+x.limit+' · Authorization '+x.auth+' · '+x.source)).join('')||empty)
+   html+='<h2>Contract and policy history</h2>'+([...s.rules].reverse().map(x=>row(x.payer+' · '+x.procedure+' · '+x.version,x.start+' – '+x.end+' · '+(x.method==='Percent'?x.percent/100+'% of charges':usd(x.rate)+' / '+(x.method||'unit'))+' · Limit '+x.limit+' · Authorization '+x.auth+' · '+x.source)).join('')||empty)
  }
  if(tab==='Prevent'){
    section('Prevent','Review service exceptions before billing. Scores are experimental and cannot determine coverage. A request receipt is not a payer approval.',btn('screen')+btn('publish_rule'))
@@ -48,19 +53,33 @@ const view=window.productsView=()=>{
     let tools=''
     if(!x.outcome){
      if(x.pending)tools=x.request==='review'?btn('auth_retry',x.id)+btn('auth_resolve',x.id):x.request==='queued'?btn('auth_cancel',x.id):''
-     else tools=btn('rescreen',x.id)+(x.proposed?btn('auth_review',x.id):btn('auth_record',x.id))+(!state.demo?btn('auth_send',x.id):'')+btn('outcome',x.id)
+     else tools=btn('rescreen',x.id)+(x.proposed?btn('auth_review',x.id):btn('auth_record',x.id))+(!state.demo?btn('auth_send',x.id)+btn('import_278',x.id):'')+btn('outcome',x.id)
     }
     const risk=x.risk?'Experimental risk score '+x.risk.score+'/100 on '+x.risk.samples+' cases · '+x.risk.drivers.join(', '):'Insufficient adjudicated history'
     return row(x.name+' · '+x.payer+' · '+x.service,x.procedure+' × '+x.units+' · '+(x.source||'Policy pending')+' · '+risk+' · Authorization '+x.decision+(x.request?' · Request '+x.request+' '+(x.receipt||''):'')+(x.proposed?' · '+x.proposed.decision+' '+x.proposed.reference+' '+x.proposed.valid_from+' – '+x.proposed.valid_until+' × '+x.proposed.approved_units:'')+(x.outcome?' · '+x.outcome:''),tools,x.flags.join(' • '))
    }).join('')||empty
  }
  if(tab==='Benchmarks'){
-   section('Recovery benchmarks','Within this practice only. Collections divided by disputed dollars, net of recorded reversals. These figures do not establish incremental impact.',btn('metrics','','Export cohorts'))
+   section('Recovery benchmarks','Local claims and separately approved peer summaries. Collections divided by disputed dollars, net of recorded reversals. These figures do not establish incremental impact.',btn('metrics','','Export cohorts'))
+   html+=btn('peer_import')
+   html+=s.assurance.peer.map(x=>row(x.specialty+' · '+x.rate_bps/100+'% net recovery at 90 days',x.organizations+' practices · '+x.cases+' cases · Period ended '+x.end)).join('')
+   html+='<h2>Practice cohorts</h2>'
    html+=s.benchmarks.map(b=>row(b.payer+' · '+b.reason+' · '+(100*b.recovered/b.disputed).toFixed(1)+'% recovered',b.cases+' cases · '+b.closed+' closed · '+usd(b.recovered)+' collected of '+usd(b.disputed))).join('')||empty
  }
  if(tab==='Connections'){
    section('EHR connections','Named FHIR endpoint profiles for active ExplanationOfBenefit reads. Administrators provision each connection. Validate vendor access and scopes before use.')
    html+=['Default','Epic','Oracle','athenahealth','WebPT','Medplum','Other'].map(n=>row(n,s.integrations.includes(n)?'Configured · verify with an authorized read':'Requires configured FHIR endpoint and token',s.integrations.includes(n)?btn('connector',n,'Fetch EOB'):'')).join('')
+ }
+ if(tab==='Reliability'){
+   const m=s.assurance,percent=n=>n==null?'Insufficient data':(100*n).toFixed(1)+'%'
+   section('Automation reliability','Pause stops new payer and X12 dispatches. Already-started work and inbound reconciliation can continue.',btn('dispatch_control'))
+   html+='<div class="summary">'+(m.paused?'Dispatch paused':'Dispatch permitted subject to release controls')+'</div>'
+   html+='<h2>Partner request states</h2>'+row('Current snapshot',Object.entries(m.partner).map(([key,n])=>key+' '+n).join(' · ')||'No partner requests')
+   html+='<h2>Denial prediction at the first eligible screen</h2>'
+   html+=row(m.cases+' later outcomes · '+m.denied+' denials',m.unscored+' without a prospective score · Precision '+percent(m.precision)+' · Recall '+percent(m.recall),'',m.false_negatives+' missed denials · '+m.false_positives+' false alerts')
+   html+=row('Brier score · lower is better','Original '+(m.brier.raw??'—')+' · Shadow calibration '+(m.brier.adjusted??'—')+' · Change in denial rate over prior period '+percent(m.drift))
+   html+=m.bands.map(x=>row('Risk band '+x.band+' · '+x.n+' outcomes','Predicted '+percent(x.predicted)+' · Observed '+percent(x.actual))).join('')
+   html+='<p>Only adjudications recorded after the forecast day count. Scores are experimental. A small sample or missing outcomes can distort results.</p>'
  }
  if(tab==='Fees'){
    section('Outcome billing','Only reviewed 835 allocations above the agreed baseline count. Credits follow reversals. Records are for finance review and never automatically charge a customer.',btn('fees','','Export fee register'))
@@ -79,6 +98,7 @@ $('workspace').onclick=e=>{
  download('MedOps-'+op+'.json',JSON.stringify(data,null,2));return
  }
  show(op)
+ if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
  if(op==='audit_batch'){
   const file=document.createElement('input');file.type='file';file.accept='.json'

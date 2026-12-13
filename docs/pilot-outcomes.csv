@@ -1,0 +1,3 @@
+case_key,route,arm,assigned,observed,eligible_cents,net_cents,labor_minutes,extra_cost_cents,duplicate,missed_deadline,unexplained_cents
+sim01,practice1_plan1,assisted,2025-01-01,2025-04-01,10000,8500,15,500,0,0,0
+sim02,practice1_plan1,usual,2025-01-01,2025-04-01,10000,7500,30,100,0,0,0

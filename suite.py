@@ -4,7 +4,7 @@ import datetime as dt
 import os, json, re, math
 from collections import defaultdict, Counter
 from common import text, require, cents, date, uid, find, money
-import domain, payer
+import domain, payer, contracts, assurance
 
 ADMIN = {
     "policy_review",
@@ -143,6 +143,7 @@ def fee(s, r):
 
 
 def tick(s, t, tenant, enabled):
+    enabled = enabled and not s.get("paused")
     changed = False
     for r in s["items"]:
         f = r.get("follow")
@@ -204,7 +205,8 @@ def apply(s, a, p, t, actor, tenant, live):
             id=uid(),
             payer=text(p, "payer"),
             procedure=code(p),
-            rate=cents(p, "rate"),
+            rate=cents(p, "rate") if p.get("method") != "Percent" else 0,
+            **contracts.terms(p),
             limit=units(p),
             start=str(start),
             end=str(end),
@@ -344,6 +346,7 @@ def apply(s, a, p, t, actor, tenant, live):
                 assessed=today,
             )
             r["risk"] = risk(s, r, t)
+            assurance.forecast(s, r, t)
         return
     if a == "audit_batch":
         data = json.loads(text(p, "batch", 300000))
@@ -367,6 +370,8 @@ def apply(s, a, p, t, actor, tenant, live):
                 responsibility=amount(line, "responsibility"),
                 other=amount(line, "other"),
                 balance=amount(line, "balance"),
+                encounter=text(line, "encounter") if line.get("encounter") else "",
+                charge=cents(line, "charge") if line.get("charge") else None,
                 author=actor,
             )
             require(
@@ -374,43 +379,21 @@ def apply(s, a, p, t, actor, tenant, live):
                 "Duplicate line or future service",
             )
             seen.add(row["name"])
-            contract = rule(s, row)
-            require(contract, "Load a dated contract rate for every service")
-            expected = contract["rate"] * row["units"]
-            row.update(
-                contract=contract["id"],
-                source=contract["source"],
-                expected=expected,
-                gap=max(
-                    0, expected - row["paid"] - row["responsibility"] - row["other"]
-                ),
-            )
             pending.append(row)
+        contracts.batch(pending, audits, lambda r: rule(s, r))
         audits.extend(pending)
         return
     if a == "audit_refresh":
         item = find(s.get("audits", []), p)
         require(not item.get("claim"), "Review changes on the open claim")
-        x = rule(s, item)
-        require(x and x["id"] != item["contract"])
-        item.setdefault("prior", []).append(item["contract"])
-        expected = x["rate"] * item["units"]
-        item.update(
-            contract=x["id"],
-            source=x["source"],
-            expected=expected,
-            author=actor,
-            gap=max(
-                0, expected - item["paid"] - item["responsibility"] - item["other"]
-            ),
-        )
+        contracts.refresh(s, item, actor, lambda r: rule(s, r))
         return
     if a == "audit_open":
         item = find(s.get("audits", []), p)
         require(
             item["gap"]
             and not item.get("claim")
-            and rule(s, item)["id"] == item["contract"],
+            and not contracts.stale(s, item, lambda r: rule(s, r)),
             "Check variance and current contract version",
         )
         require(
@@ -442,7 +425,7 @@ def apply(s, a, p, t, actor, tenant, live):
         if r.get("audit"):
             x = find(s["audits"], {"id": r["audit"]})
             require(
-                rule(s, x)["id"] == x["contract"],
+                not contracts.stale(s, x, lambda z: rule(s, z)),
                 "Contract changed. Reconcile before appeal.",
             )
             facts.append(
@@ -548,6 +531,8 @@ def dashboard(s, t, tenant):
                 next=follow.get("next"),
                 auto=follow.get("auto"),
                 alert=follow.get("next", "9999") <= str(t) and r["state"] != "Closed",
+                ehr=r.get("ehr"),
+                documents=[d["document"] for d in r.get("documents", [])],
                 plan=r.get("terms", {}).get("plan"),
                 fee=fee(s, r),
                 billed=sum(x["cents"] for x in r.get("fees", [])),
@@ -590,13 +575,14 @@ def dashboard(s, t, tenant):
         audits=[
             dict(
                 {k: v for k, v in r.items() if k not in ("author", "reviewer")},
-                stale=rule(s, r)["id"] != r["contract"],
+                stale=contracts.stale(s, r, lambda z: rule(s, z)),
             )
             for r in s.get("audits", [])
         ],
         benchmarks=[
             dict(payer=k[0], reason=k[1], **v) for k, v in sorted(cohorts.items())
         ],
+        assurance=assurance.report(s, t),
         integrations=directory(tenant),
         plans=PLANS,
     )
@@ -681,3 +667,13 @@ def ingest(s, p, t):
             )
         else:
             pending.append(candidate)
+
+
+def check_contract(s, p):
+    r = next((r for r in s["items"] if r["id"] == p.get("id")), None)
+    if r and r.get("audit"):
+        x = find(s["audits"], {"id": r["audit"]})
+        require(
+            not contracts.stale(s, x, lambda z: rule(s, z)),
+            "Contract changed. Reconcile case before filing.",
+        )

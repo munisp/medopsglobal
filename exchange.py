@@ -37,6 +37,9 @@ def read(value):
 
 
 def init(q):
+    import assurance
+
+    assurance.init(q)
     edi_links.init(q)
     edi_deposits.init(q)
     edi_inbox.init(q)
@@ -110,6 +113,10 @@ def inspect(raw, outbound):
             "Unsupported route",
         )
         payer = os.environ["EDI_PAYER"]
+        if kind == "278":
+            from clinical_links import detail
+
+            detail(raw, "out")
         if kind in PATHS:
             check(
                 payer
@@ -242,6 +249,10 @@ def work(db):
     if not tenant or env("EDI_ENABLED") != "1":
         return
     with db() as q:
+        import assurance
+
+        if assurance.paused(q, tenant):
+            return
         row = q(
             """SELECT id,kind,payload,route FROM edi_files
             WHERE tenant=? AND state='queued' ORDER BY updated,id LIMIT 1""",

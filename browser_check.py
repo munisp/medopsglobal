@@ -112,6 +112,11 @@ with sync_playwright() as p:
                 assert page.evaluate(
                     "document.documentElement.scrollWidth<=innerWidth+1"
                 )
+                tab("Reliability")
+                act("dispatch_control", "Pause", "TEST-1")
+                page.wait_for_selector("text=Dispatch paused")
+                act("dispatch_control", "Resume", "TEST-2")
+                page.wait_for_selector("text=Dispatch permitted")
                 print(width, "PASS", flush=True)
                 page.close()
             finally:

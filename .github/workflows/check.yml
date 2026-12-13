@@ -16,6 +16,7 @@ jobs:
       - run: pip install -r requirements.txt -r optional.txt
       - run: make build test lake
       - run: MEDOPS_PRICING=hybrid python -m unittest -q
+      - run: PYTHONPATH=. python checks/dispatch_drill.py
       - name: Restore isolated PostgreSQL and verify encrypted EDI
         run: |
           set -eu
