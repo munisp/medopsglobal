@@ -49,7 +49,16 @@
          const ticket=prompt('Enter verified partner evidence ticket for '+outcome)
          if(ticket)return run('reconcile',{ticket,outcome})
        })
-     if(f.kind==='835'&&f.state==='received')add(row,'Review remittance',async()=>{
+     if(f.kind==='835'&&f.state==='received')add(row,'Match bank deposit',async()=>{
+       const data={}
+       for(const [key,label] of Object.entries({deposit:'Unique bank deposit ID',origin:'Originator ID',trace:'EFT trace number',amount:'Deposit amount in cents'})){
+         data[key]=prompt(label)
+         if(!data[key])return
+       }
+       await call({action:'match_bank',id:f.id,...data})
+       panel.querySelector('[role=status]').textContent='Deposit matched. Review remittance before allocation.'
+     })
+     if(f.kind==='835'&&f.state==='received')add(row,'Review remittance' ,async()=>{
        action='remit'
        await sync({id:f.id})
      })

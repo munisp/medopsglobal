@@ -1,6 +1,7 @@
 {{- $name := .Chart.Name }}
 {{- if not (has .Values.scheduler (list "temporal" "cron")) }}{{ fail "choose temporal or cron" }}{{ end }}
 {{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
+{{- if and .Values.production (or (not .Values.ediSecret) (not .Values.ediCatalogClaim) (not .Values.ediAuthority)) }}{{ fail "production needs EDI mounts and approval authority" }}{{ end }}
 {{- range $role := list "api" "worker" "outbox" "consumer" }}
 {{- if and (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
@@ -53,6 +54,12 @@ spec:
             {{- end }}
           env:
             {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
+            - {name: IMAGE, value: {{ $.Values.image | quote }}}
+            {{- if $.Values.ediAuthority }}
+            - name: EDI_AUTHORITY
+              valueFrom:
+                configMapKeyRef: {name: {{ $.Values.ediAuthority | quote }}, key: publicKey}
+            {{- end }}
             - {name: EDI_CATALOG, value: /etc/medops/codes/catalog.csv}
             {{- end }}
             {{- if and (eq $role "outbox") $.Values.fluvioConfigSecret }}

@@ -5,7 +5,12 @@ from pathlib import Path
 import requests
 import billing, domain, payer, integrations, preflight, readiness
 
-GATES = "privacy clinical payer fhir coding remittance ai stripe keycloak tigerbeetle opensearch fluvio openappsec wazuh opencti kubecost flink spark ray sedona settlement capacity recovery security support".split()
+import edi_release, exchange
+
+GATES = (
+    edi_release.GATES
+    + "privacy clinical payer fhir coding remittance ai stripe keycloak tigerbeetle opensearch fluvio openappsec wazuh opencti kubecost flink spark ray sedona settlement capacity recovery security support".split()
+)
 
 
 def evidence(path, image, now):
@@ -28,7 +33,9 @@ def evidence(path, image, now):
                 or not record["owner"].strip()
                 or not record["ticket"].strip()
                 or (
-                    k in {"security", "capacity", "support", "recovery"}
+                    k
+                    in set(edi_release.GATES)
+                    | {"security", "capacity", "support", "recovery"}
                     and (
                         not record["reviewer"].strip()
                         or record["reviewer"].strip().casefold()
@@ -270,6 +277,23 @@ def check(folder, online):
         "FHIR_TENANT"
     ) != e.get("AUTOMATION_TENANT"):
         errors.append("Validate FHIR and partner gateway with the designated tenant")
+    try:
+        edi_release.verify(exchange.route())
+        import base64
+
+        signed = json.loads(base64.b64decode(e["EDI_PERMIT"]))
+        expected = edi_release.candidate(folder)
+        if (
+            any(signed[k] != expected[k] for k in ("owner", "reviewer", "evidence"))
+            or signed["expires"] > expected["expires"]
+        ):
+            errors.append("Release evidence changed since signature")
+        if e.get("EDI_ENABLED") != "1" or (
+            e.get("EDI_PROVIDER") == "stedi" and e.get("EDI_POLL") != "1"
+        ):
+            errors.append("EDI delivery or mailbox disabled")
+    except Exception:
+        errors.append("EDI permit, enrollment or coding catalog invalid")
     config_ok = not errors
     try:
         errors.extend(

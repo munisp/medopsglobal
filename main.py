@@ -3,7 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import domain as d
-import exchange
+import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import access, billing, agents, specialist, requests
 
@@ -460,6 +460,10 @@ def sweep():
         change(tenant, "scheduler", "tick", {})
     if issuer:
         exchange.work(db)
+        try:
+            edi_inbox.poll(db)
+        except Exception:
+            app.logger.error("EDI mailbox not advanced. Check partner configuration and inbox availability.")
         payer.work(db, change, True)
     agents.work(db, 5)
     ops.drain(db)

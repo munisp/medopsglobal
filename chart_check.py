@@ -49,7 +49,11 @@ for bad in ("consumer=false", "dapr=false", "scheduler=cron", "apisixRoute=false
 print("PASS production profile")
 
 edition = args + ["--set", "ediSecret=edi-private"]
-assert subprocess.run(edition, capture_output=True).returncode != 0
+for field in ("ediSecret", "ediCatalogClaim", "ediAuthority"):
+    assert (
+        subprocess.run(edition + ["--set", field + "="], capture_output=True).returncode
+        != 0
+    )
 rendered = subprocess.check_output(edition + ["--set", "ediCatalogClaim=edi-codes"])
 seen = set()
 for obj in yaml.safe_load_all(rendered):
@@ -61,8 +65,13 @@ for obj in yaml.safe_load_all(rendered):
     pod = obj["spec"]["template"]["spec"]
     container = pod["containers"][0]
     enabled = role in ("api", "worker")
-    assert ({"secretRef":{"name":"edi-private"}} in container["envFrom"]) == enabled
-    assert any(v["name"]=="edi-codes" and v["readOnly"]
-               for v in container["volumeMounts"]) == enabled
-assert seen == {"api","worker","consumer","outbox"}
+    assert ({"secretRef": {"name": "edi-private"}} in container["envFrom"]) == enabled
+    assert (
+        any(
+            v["name"] == "edi-codes" and v["readOnly"]
+            for v in container["volumeMounts"]
+        )
+        == enabled
+    )
+assert seen == {"api", "worker", "consumer", "outbox"}
 print("PASS EDI isolation")

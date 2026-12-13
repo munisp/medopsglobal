@@ -18,6 +18,11 @@ values=${VALUES:-chart/values.yaml}
 profile=chart/values.yaml
 if [ "${1:-validate}" = production ] || [ "${1:-validate}" = validate-production ]; then
  values=${VALUES:-deploy/production.yaml}
+ if [ "$1" = production ]; then
+   : "${ACCEPTANCE:?supply release evidence directory}"
+   test "$PUBLIC_URL" = "https://$HOST"
+   python commission.py "$ACCEPTANCE" --online
+ fi
  profile=deploy/production.yaml
  kube get secret medops-global-kafka medops-global-fluvio -o name >/dev/null
 fi

@@ -90,6 +90,31 @@ print(
     ),
     flush=True,
 )
+from cryptography.fernet import Fernet
+import exchange
+
+os.environ["EDI_FILE_KEY"] = Fernet.generate_key().decode()
+synthetic = uuid.uuid4().hex
+with main.db() as q:
+    q(
+        "INSERT INTO edi_files VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (
+            tenants[0],
+            synthetic,
+            synthetic,
+            "835",
+            "received",
+            "mailbox",
+            "test",
+            exchange.seal(synthetic),
+            "",
+            1,
+        ),
+    )
+    q(
+        "INSERT INTO edi_cursor VALUES(?,?,?,?)",
+        (tenants[0], synthetic, exchange.seal("resume-" + synthetic), 1),
+    )
 source = snapshot(URL)
 with tempfile.TemporaryDirectory() as directory:
     path = directory + "/copy.dump"
@@ -113,6 +138,19 @@ with tempfile.TemporaryDirectory() as directory:
         check=True,
     )
     restored = snapshot(dest)
+    with psycopg.connect(dest) as c:
+        for table, column, key, value in [
+            ("edi_files", "payload", "id", synthetic),
+            ("edi_cursor", "token", "scope", "resume-" + synthetic),
+        ]:
+            query = sql.SQL("SELECT {} FROM {} WHERE tenant=%s AND {}=%s").format(
+                *map(sql.Identifier, (column, table, key))
+            )
+            assert (
+                exchange.read(c.execute(query, (tenants[0], synthetic)).fetchone()[0])
+                == value
+            )
+    print("PASS restored EDI envelope and mailbox cursor")
     if source != restored:
         raise RuntimeError("Restored logical data differs")
     print(

@@ -5,4 +5,7 @@ apisixRoute: true
 scheduler: temporal
 consumer: true
 production: true
+ediSecret: medops-global-edi
+ediCatalogClaim: medops-global-codes
+ediAuthority: medops-global-approval
 fluvioConfigSecret: medops-global-fluvio
