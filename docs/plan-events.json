@@ -1,0 +1,100 @@
+{
+  "start": "2025-01-01",
+  "end": "2025-12-31",
+  "plan": {
+    "plan": "Demo-Advantage",
+    "period": "2026",
+    "segment": "Medicare Advantage",
+    "versions": "illustrative-only",
+    "benchmark": 7800,
+    "benchmark_source": "Demo-reference",
+    "members": [
+      {
+        "key": "M1",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [],
+        "current": [
+          "HCC38"
+        ],
+        "measures": {},
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 6500
+        },
+        "opportunity": {
+          "V24": 12500,
+          "Blend 1": 12500,
+          "Blend 2": 12500,
+          "V28": 12500
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 1,
+        "observations": 10
+      },
+      {
+        "key": "M2",
+        "provider": "GROUP1",
+        "seen": true,
+        "prior": [],
+        "current": [],
+        "measures": {},
+        "raf": {
+          "V24": 10100,
+          "Blend 1": 10000,
+          "Blend 2": 9900,
+          "V28": 4650
+        },
+        "opportunity": {
+          "V24": 12500,
+          "Blend 1": 12500,
+          "Blend 2": 12500,
+          "V28": 12500
+        },
+        "engagements": 2,
+        "contacts": 3,
+        "event_count": 1,
+        "observations": 10
+      }
+    ],
+    "service_year": "2025"
+  },
+  "rules": [
+    {
+      "measure": "DEMO-Q",
+      "denominator": [
+        "VISIT"
+      ],
+      "exclude": [
+        "EXEMPT"
+      ],
+      "numerator": [
+        "CHECK"
+      ],
+      "minimum": 1
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs0",
+      "member": "M1",
+      "day": "2025-03-02",
+      "event": "VISIT"
+    },
+    {
+      "id": "obs1",
+      "member": "M2",
+      "day": "2025-03-02",
+      "event": "VISIT"
+    },
+    {
+      "id": "obs2",
+      "member": "M2",
+      "day": "2025-03-02",
+      "event": "CHECK"
+    }
+  ]
+}

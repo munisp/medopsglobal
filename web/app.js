@@ -16,6 +16,11 @@ async function sync(fields){
  if(res.status===401&&!fields){location.assign('/login');return}
  if(res.status===402)throw Error('An active subscription is required. Open Billing.');if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'Request failed • '+res.status)
  state=await res.json()
+ if(fields&&action==='rq_export'&&state.suite?.export){
+   const result=state.suite.export
+   download('MedOps-'+result.report.product+'-'+result.approval.digest.slice(0,12)+'.json',JSON.stringify(result,null,2))
+   delete state.suite.export
+ }
  if(window.productsView)window.productsView()
  $('mode').textContent=state.demo?'Sandbox  /  Synthetic records only':'Workspace';$('logout').hidden=state.demo
  if(state.demo===false)$('top').innerHTML=buttons(cfg.top)

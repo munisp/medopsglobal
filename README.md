@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Risk and Quality end-to-end walkthrough](docs/RISK-QUALITY.md)
+
 [Production handoff and evidence checklist](docs/LAUNCH.md)
 
 [IQ product launch, CMS scoring and validation](docs/IQ.md)

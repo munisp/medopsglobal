@@ -383,5 +383,147 @@
         "observations": 10
       }
     ]
+  },
+  "rq_import": {
+    "document": {
+      "start": "2025-01-01",
+      "end": "2025-12-31",
+      "plan": {
+        "plan": "Demo-Advantage",
+        "period": "2026",
+        "segment": "Medicare Advantage",
+        "versions": "illustrative-only",
+        "benchmark": 7800,
+        "benchmark_source": "Demo-reference",
+        "members": [
+          {
+            "key": "M1",
+            "provider": "GROUP1",
+            "seen": true,
+            "prior": [],
+            "current": [
+              "HCC38"
+            ],
+            "measures": {},
+            "raf": {
+              "V24": 10100,
+              "Blend 1": 10000,
+              "Blend 2": 9900,
+              "V28": 6500
+            },
+            "opportunity": {
+              "V24": 12500,
+              "Blend 1": 12500,
+              "Blend 2": 12500,
+              "V28": 12500
+            },
+            "engagements": 2,
+            "contacts": 3,
+            "event_count": 1,
+            "observations": 10
+          },
+          {
+            "key": "M2",
+            "provider": "GROUP1",
+            "seen": true,
+            "prior": [],
+            "current": [],
+            "measures": {},
+            "raf": {
+              "V24": 10100,
+              "Blend 1": 10000,
+              "Blend 2": 9900,
+              "V28": 4650
+            },
+            "opportunity": {
+              "V24": 12500,
+              "Blend 1": 12500,
+              "Blend 2": 12500,
+              "V28": 12500
+            },
+            "engagements": 2,
+            "contacts": 3,
+            "event_count": 1,
+            "observations": 10
+          }
+        ],
+        "service_year": "2025"
+      },
+      "rules": [
+        {
+          "measure": "DEMO-Q",
+          "denominator": [
+            "VISIT"
+          ],
+          "exclude": [
+            "EXEMPT"
+          ],
+          "numerator": [
+            "CHECK"
+          ],
+          "minimum": 1
+        }
+      ],
+      "observations": [
+        {
+          "id": "obs0",
+          "member": "M1",
+          "day": "2025-03-02",
+          "event": "VISIT"
+        },
+        {
+          "id": "obs1",
+          "member": "M2",
+          "day": "2025-03-02",
+          "event": "VISIT"
+        },
+        {
+          "id": "obs2",
+          "member": "M2",
+          "day": "2025-03-02",
+          "event": "CHECK"
+        }
+      ]
+    },
+    "cohort": "96b9234cc335560291e9339e666c88390b56c2b2a30ad790273e825fe11b5377",
+    "scores": {
+      "archive": "b47ed086d8a1cae0bf860526168ecffee07cb8d46766825a72fc21d57dbd47be",
+      "cohort": "96b9234cc335560291e9339e666c88390b56c2b2a30ad790273e825fe11b5377",
+      "inputs": "e79e7c1731912d34c0711467a902ce8188f3f2283931590cf8bd76b06307f953",
+      "results": {
+        "M1": {
+          "segment": "COMMUNITY_NA",
+          "scores": {
+            "COMMUNITY_NA": 6680,
+            "COMMUNITY_PBA": 6640,
+            "COMMUNITY_FBA": 9000,
+            "COMMUNITY_ND": 1910,
+            "COMMUNITY_PBD": 2100,
+            "COMMUNITY_FBD": 2350,
+            "INSTITUTIONAL": 15990,
+            "NE": 10490,
+            "NE_SNP": 14960
+          },
+          "hcc": [
+            "HCC38"
+          ]
+        },
+        "M2": {
+          "segment": "COMMUNITY_NA",
+          "scores": {
+            "COMMUNITY_NA": 4650,
+            "COMMUNITY_PBA": 4850,
+            "COMMUNITY_FBA": 5960,
+            "COMMUNITY_ND": 0,
+            "COMMUNITY_PBD": 0,
+            "COMMUNITY_FBD": 0,
+            "INSTITUTIONAL": 9650,
+            "NE": 9010,
+            "NE_SNP": 14190
+          },
+          "hcc": []
+        }
+      }
+    }
   }
 }

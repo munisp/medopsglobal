@@ -317,5 +317,9 @@ def dashboard(s):
             runs=plan.get("runs", []),
             fingerprint=plan.get("fingerprint"),
         )
+        if plan.get("measurement"):
+            result["input_review"] = dict(
+                reference=plan["source_ticket"], **plan["measurement"]
+            )
         results.append(result)
     return results

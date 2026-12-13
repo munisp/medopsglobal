@@ -168,6 +168,40 @@ with sync_playwright() as p:
                 page.click("[data-op=navigate][data-key=Population]")
                 act("plan_follow", "M1", "Do not contact", "F1")
                 page.wait_for_selector("text=Suppressed")
+                act("rq_import", "SRC")
+                act("plan_review", "COHORT", "Verified")
+                run = page.evaluate("state.suite.populations.at(-1).runs[0]")
+                act("iq_reconcile", "Reconciled", run["digest"], "RAF")
+                import datetime as dt
+
+                for product in ("Risk", "Quality"):
+                    tab(product)
+                    page.wait_for_selector("text=Demo-Advantage")
+                    act(
+                        "rq_assign",
+                        "analyst",
+                        str(dt.date.today() + dt.timedelta(days=5)),
+                        "review",
+                    )
+                    result, ref = (
+                        ("Variance explained", "score-reference")
+                        if product == "Risk"
+                        else (
+                            "New observation",
+                            '{"id":"new1","day":"2025-04-01","event":"CHECK"}',
+                        )
+                    )
+                    act("rq_propose", result, ref, "finding")
+                    act("rq_review", "Accept", "QA")
+                    if product == "Quality":
+                        page.wait_for_selector("text=1 → 2 met")
+                    act("rq_sign", "APPROVED")
+                    with page.expect_download() as download:
+                        act("rq_export", "EXPORT")
+                    artifact = json.loads(download.value.path().read_bytes())
+                    assert artifact["report"]["product"] == product
+                    act("rq_receipt", artifact["approval"]["digest"], "RECEIPT")
+                    page.wait_for_selector("text=Receipt recorded")
                 tab("Outreach")
                 act("lead_add", "Demo Clinic", "Practice", "Test")
                 act("lead_step", "Contacted", "2099-01-01", "Intro")

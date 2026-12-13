@@ -1,5 +1,5 @@
 ;(()=>{
-let tab='Claims'
+let tab='Claims',rqFilter='All'
 const proc=['payer|Payer or plan key','procedure|Procedure identifier'], units='units|Units|number', dates=['start|Effective from|date','end|Effective through|date'], checks=['eligibility|Eligibility|Verified/Inactive/Unknown','records|Documentation|Complete/Missing'], verify='check|Independent evidence review|Verified/'
 const specialty='specialty|Specialty|Physical therapy/Rehabilitation/Sports medicine/Orthopedics'
 for(const key of ['new','connector','fhir']) cfg.forms[key].push(specialty)
@@ -66,6 +66,14 @@ Object.assign(cfg.forms,{
  iq_model:['Load shadow model','ticket|Validation record',packet],
  iq_reference:['Load peer rates','ticket|Benchmark approval',packet],
  iq_release:['Check product evidence','packet|Signed deployment evidence (JSON)|long'],
+ rq_import:['Import events and scores','ticket|Input reference',packet],
+ rq_assign:['Assign review','owner|Assigned user ID or @me','due|Due date|date','ticket|Work reference'],
+ rq_propose:['Submit findings','result|Finding|No change/Unable to verify/Evidence confirmed/Variance explained/New observation','reference|Accepted link ID, observation JSON or review reference','ticket|Source record reference'],
+ rq_review:['Review findings','decision|Decision|Accept/Return','ticket|Review reference'],
+ rq_sign:['Approve report','ticket|Approval reference'],
+ rq_export:['Download report','ticket|Authorized use reference'],
+ rq_receipt:['Record receipt','check|Report SHA-256','ticket|External receipt reference'],
+ rq_reopen:['Reopen report','ticket|Reason reference'],
  plan_load:['Import plan cohort',packet],
  plan_review:['Approve plan inputs',...review],
  plan_follow:['Record follow-up','member|Member key','result|Status|Assigned/Retrieved/Unable/Reviewed/Do not contact','ticket|Record reference'],
@@ -81,7 +89,7 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:n==='Population'?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
+ $('products').innerHTML=['Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps).map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'chosen':'')+'">'+t+'</button>').join('')
  $('worklist').hidden=tab!=='Claims';$('workspace').hidden=tab==='Claims'
  const s=state.suite
  const practice=s.practice
@@ -93,7 +101,7 @@ const view=window.productsView=()=>{
  function section(title,sub,tools=''){html+='<label>MEDOPS GLOBAL / '+esc(tab.toUpperCase())+'</label><h1>'+title+'</h1><p>'+sub+'</p><div class="actions">'+tools+'</div>'}
  if(tab==='IQ'&&s.iq){
    section('MedOps IQ','Start with Revenue and Integrity. Check the supporting evidence for each deployment before launch.',btn('iq_release'))
-   const routes={Revenue:['Claims','Recover','Fees','Connections'],Integrity:['Charts','Audit','Prevent'],Risk:['Population','Charts','Benchmarks'],Quality:['Population','Specialties','Practice']}
+   const routes={Revenue:['Claims','Recover','Fees','Connections'],Integrity:['Charts','Audit','Prevent'],Risk:['Risk','Population','Charts','Benchmarks'],Quality:['Quality','Population','Specialties','Practice']}
    const all=s.iq.links
    html+=metrics({'Claims':s.claims.length,'Charts':s.intelligence?.charts.length??'Unavailable','Pending links':all.filter(x=>x.state==='Pending').length,'Held links':all.filter(x=>x.state==='Held').length})
    for(const c of s.iq.cards){
@@ -119,11 +127,45 @@ const view=window.productsView=()=>{
    html+=s.claims.filter(c=>['Investigate','Review'].includes(c.status)).map(c=>row(c.name,c.specialty+' · '+c.payer,btn('iq_chart',c.id)+(c.ehr&&!state.demo?btn('iq_fhir',c.id):''))).join('')||empty
    html+=more('Reviewed annotation counts',x.feedback)
  }
+ if(['Risk','Quality'].includes(tab)&&s.pathways){
+   const risk=tab==='Risk'
+   const plans=s.pathways.filter(d=>d.product===tab).reverse()
+   section('MedOps '+tab,risk?'Review historical categories and score differences. A variance is a reason to investigate, never a diagnosis.':'Trace measure gaps to coded events and review new observations. Results remain internal until independently validated.',btn('navigate','Population','Manage inputs')+btn('rq_import'))
+   const work=plans.flatMap(d=>d.tasks)
+   html+=metrics({'Plans':plans.length,'Open items':work.filter(x=>x.state!=='Reviewed').length,'Overdue':work.filter(x=>x.overdue).length,'Reviewed':work.filter(x=>x.state==='Reviewed').length})
+   html+='<label>Show <select id="rqFilter">'+['All','Outstanding','Assigned','Submitted','Overdue','Held','Reviewed'].map(v=>'<option '+(v===rqFilter?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+   if(!plans.length)html+='<p>Import a package, then approve its source data in Population.</p>'
+   for(const d of plans){
+     const r=d.release, v=d.details
+     const tools=r?(!d.issue?btn('rq_export',d.id)+(r.exports.length&&!r.receipt?btn('rq_receipt',d.id):''):'')+btn('rq_reopen',d.id):d.issue?'':btn('rq_sign',d.id)
+     html+=row(d.name+' · '+d.period,d.segment+' · '+(d.compiled?'Calculated measures':'Plan-supplied measures'),tools,d.issue||(r?(r.receipt?'Receipt recorded':'Approved for internal download'):'Ready for approval'))
+     if(r)html+=more('Approval and handoff history',r)
+     if(risk){
+       html+=metrics({'Differences':v.calculation?v.variance_count:'No run','Net RAF difference':v.net_delta==null?'—':(v.net_delta/10000).toFixed(4)})
+       if(v.calculation)html+=more('Member scores · units of 0.0001 RAF',v.score_rows)
+       html+=more('Separate scenarios · never sum estimates',v.scenarios.map(x=>x.model+' · mean RAF '+x.mean_raf+' · '+usd(x.opportunity_cents)).join('\n'))
+     }else{
+       for(const [i,q] of v.current.entries()){
+         const a=v.baseline[i]
+         html+=row(q.provider+' · '+q.measure,a.met+' → '+q.met+' met of '+q.eligible+' eligible · '+q.excluded+' excluded · '+q.gaps+' gaps','',q.bps==null?'No denominator':q.bps/100+'%')
+       }
+     }
+     const tasks=d.tasks.filter(x=>rqFilter==='All'||rqFilter===x.state||(rqFilter==='Overdue'&&x.overdue)||(rqFilter==='Outstanding'&&x.state!=='Reviewed'))
+     for(const x of tasks.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))){
+       const key=d.id+'|'+x.id
+       const tools=r?'':x.state==='Submitted'?btn('rq_review',key):(x.state==='Assigned'?btn('rq_propose',key):'')+btn('rq_assign',key,x.state==='Open'?'Assign':'Reassign')
+       const extra=x.comparison?' · RAF difference '+(x.comparison.delta/10000).toFixed(4):x.observed?' · '+x.observed:''
+       html+=row(x.member+' · '+x.kind+' · '+x.target,x.provider+extra+(x.owner?' · '+x.owner+' · Due '+x.due:''),tools,[x.state,x.overdue?'Overdue':'',x.suppressed?'Do not contact':''].filter(Boolean).join(' · '))+more('Review evidence and history',x)
+     }
+     if(!tasks.length)html+='<p>No matching review items.</p>'
+   }
+ }
  if(tab==='Population'&&s.populations){
-   section('Risk and quality','Compare supplied model scenarios and measure results. Review historical signals before assigning chart retrieval. No patient messages or payer filings are sent.',btn('plan_load'))
+   section('Risk and quality','Compare supplied model scenarios and measure results. Review historical signals before assigning chart retrieval. No patient messages or payer filings are sent.',btn('plan_load')+btn('rq_import'))
    html+='<label>Prioritization scenario <select id="iqModel">'+['V24','Blend 1','Blend 2','V28'].map(k=>'<option '+(k===model?'selected':'')+'>'+k+'</option>').join('')+'</select></label>'
    for(const d of s.populations){
      html+=row(d.plan+' · '+d.period,d.segment+' · '+d.versions+' · Benchmark '+d.source+' '+d.benchmark/100+'%',d.pending?btn('plan_review',d.id):btn('plan_follow',d.id))
+     if(d.input_review)html+=more('Measurement rules and source events',d.input_review)
      if(d.pending){html+=more('Review cohort before approval',d.members);continue}
      html+=row('Evidence for '+d.plan,'Service year '+d.service_year+' · Use Charts to verify sources and IQ to review links.',btn('iq_link',d.id)+btn('iq_reference',d.id),d.reference_status||'Plan baseline')
      if(d.evidence_counts)html+=more('Evidence outcomes by link',d.evidence_counts)
@@ -237,9 +279,9 @@ const view=window.productsView=()=>{
 }
 $('products').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;view()}}
 let sampleDisc='PT'
-$('workspace').addEventListener('change',e=>{if(e.target.id==='iqModel'){model=e.target.value;view()}if(e.target.id==='sampleDisc')sampleDisc=e.target.value})
+$('workspace').addEventListener('change',e=>{if(e.target.id==='rqFilter'){rqFilter=e.target.value;view()}if(e.target.id==='iqModel'){model=e.target.value;view()}if(e.target.id==='sampleDisc')sampleDisc=e.target.value})
 $('workspace').onclick=async e=>{
- const {op,key}=e.target.dataset
+ let {op,key}=e.target.dataset
  if(!op)return
  if(op==='navigate'){tab=key;view();return}
  if(op==='open'){tab='Claims';selected=key;$('filter').selectedIndex=0;$('search').value='';render();view();return}
@@ -252,11 +294,32 @@ $('workspace').onclick=async e=>{
     const data=await fetch('/specialty-examples.json').then(r=>r.json())
     sample=data[sampleDisc][op]
  }
- if(state.demo&&['iq_library','iq_chart','plan_load'].includes(op)){
+ if(state.demo&&['rq_import','iq_library','iq_chart','plan_load'].includes(op)){
     sample=(await fetch('/review-examples.json').then(r=>r.json()))[op]
     if(op==='iq_chart')sample.claim=state.suite.claims.find(x=>x.id===key).name
  }
  show(op)
+ if(op.startsWith('rq_')&&op!=='rq_import'){
+   let [plan,task]=key.split('|')
+   key=plan
+   for(const [name,value] of Object.entries({task:task||'',product:tab})){
+     const i=document.createElement('input');i.type='hidden';i.name=name;i.value=value;$('inputs').append(i)
+   }
+   if(op==='rq_assign')form.elements.owner.value='@me'
+   if(op==='rq_propose'){
+     const d=state.suite.pathways.find(x=>x.id===plan&&x.product===tab)
+     const x=d.tasks.find(z=>z.id===task)
+     const refs=state.suite.iq.links.filter(z=>z.plan===plan&&z.member===x.member&&z.target===x.target&&z.product===tab&&z.state==='Accept evidence')
+     const choices=['No change','Unable to verify']
+     if(refs.length)choices.push('Evidence confirmed')
+     if(x.kind==='Variance')choices.push('Variance explained')
+     if(x.kind==='Measure'&&d.compiled)choices.push('New observation')
+     const field=form.elements.result
+     field.replaceChildren(new Option('Choose…',''),...choices.map(v=>new Option(v,v)))
+     field.onchange=()=>{form.elements.reference.value=field.value==='Evidence confirmed'?refs[0].id:''}
+     form.elements.reference.placeholder='{"id":"new1","event":"CHECK","day":"2025-04-02"}'
+   }
+ }
  if(op==='iq_link'){
    const input=form.elements.chart, select=document.createElement('select')
    select.name='chart';select.required=true;select.add(new Option('Choose verified chart',''))
@@ -302,7 +365,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','audit_batch','slo_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['profile_add','episode_add','visit_add','audit_batch','slo_import','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

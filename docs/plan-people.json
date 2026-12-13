@@ -1,0 +1,24 @@
+{
+  "M1": {
+    "dob": "1950-01-01",
+    "sex": 1,
+    "orec": 0,
+    "ltimcaid": 0,
+    "nemcaid": 0,
+    "segment": "COMMUNITY_NA",
+    "diagnoses": [
+      "E119"
+    ]
+  },
+  "M2": {
+    "dob": "1950-01-02",
+    "sex": 2,
+    "orec": 0,
+    "ltimcaid": 0,
+    "nemcaid": 0,
+    "segment": "COMMUNITY_NA",
+    "diagnoses": [
+      "I10"
+    ]
+  }
+}

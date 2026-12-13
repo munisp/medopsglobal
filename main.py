@@ -2,7 +2,7 @@ import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
+import pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
@@ -193,7 +193,10 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in iq_operations.ACTIONS:
+                if action in pathways.ACTIONS:
+                    pathways.apply(s, action, p, actor, bool(issuer), today(), tenant)
+                    p = dict(id=action)
+                elif action in iq_operations.ACTIONS:
                     iq_operations.apply(s, action, p, actor, tenant, today())
                     p = dict(id=action)
                 elif action in iq_bridge.ACTIONS:
@@ -501,7 +504,8 @@ def api():
                 abort(403)
             if (
                 data["action"]
-                in iq_operations.ACTIONS
+                in pathways.ACTIONS
+                | iq_operations.ACTIONS
                 | iq_bridge.ACTIONS
                 | chart_intelligence.ACTIONS
                 | population.ACTIONS
@@ -562,7 +566,12 @@ def api():
                 abort(403)
             if (
                 op
-                in (population.ACTIONS | iq_bridge.ACTIONS | {"iq_reference"})
+                in (
+                    pathways.ACTIONS
+                    | population.ACTIONS
+                    | iq_bridge.ACTIONS
+                    | {"iq_reference"}
+                )
                 - {"iq_release"}
                 and "Risk" not in enabled
             ):
@@ -637,6 +646,13 @@ def api():
                 iq_operations.benchmarks(s, reports, tenant, today())
                 cases = iq_operations.followup(s, iq["links"], reports)
                 suite_data["populations"] = reports
+                suite_data["pathways"] = pathways.dashboard(
+                    s, tenant, today(), bool(issuer)
+                )
+                if request.method == "POST" and data["action"] == "rq_export":
+                    suite_data["export"] = pathways.download(
+                        s, data["fields"], actor, today(), tenant, bool(issuer)
+                    )
             else:
                 iq["links"] = []
             if "Integrity" in enabled:

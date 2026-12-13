@@ -145,61 +145,10 @@ def apply(s, op, p, actor, live, t, tenant):
     plan = find(s.get("populations", []), p)
     require(plan.get("reviewer"))
     if op == "iq_scores":
-        require(plan["period"] == "2026" and plan["segment"] == "Medicare Advantage")
-        require(not plan.get("runs") or plan["runs"][-1].get("decision") == "Return")
-        data = json.loads(text(p, "packet", 600000))
-        if live:
-            attestation = signed(data.pop("attestation"))
-            require(
-                attestation
-                == dict(tenant=tenant, kind="CMS-HCC-2026-T", digest=digest(data)),
-                "Wrong scoring attestation",
-            )
         require(
-            set(data) == {"cohort", "archive", "inputs", "results"}
-            and data["archive"] == ARCHIVE
-            and data["cohort"] == plan["fingerprint"]
-            and re.fullmatch("[a-f0-9]{64}", data["inputs"]),
-            "Check model release and original plan digest",
+            not plan.get("signoffs", {}).get("Risk"), "Reopen Risk before rescoring"
         )
-        require(set(data["results"]) == {m["key"] for m in plan["members"]})
-        diffs = []
-        for m in plan["members"]:
-            row = data["results"][m["key"]]
-            require(
-                set(row) == {"segment", "scores", "hcc"}
-                and isinstance(row["scores"], dict)
-                and set(row["scores"]) == set(SEGMENTS)
-                and row["segment"] in SEGMENTS
-            )
-            require(
-                all(
-                    type(n) is int and 0 <= n <= 1000000 for n in row["scores"].values()
-                )
-            )
-            require(
-                isinstance(row["hcc"], list)
-                and all(re.fullmatch("HCC[0-9]{1,3}", v) for v in row["hcc"])
-            )
-            score = row["scores"][row["segment"]]
-            diffs.append(
-                dict(
-                    member=m["key"],
-                    delta=score - m["raf"]["V28"],
-                    calculated=score,
-                    **row
-                )
-            )
-        plan.setdefault("runs", []).append(
-            dict(
-                results=diffs,
-                inputs=data["inputs"],
-                digest=digest(data),
-                actor=actor,
-                ticket=ticket,
-                day=str(t),
-            )
-        )
+        stage_scores(plan, p, actor, live, t, tenant, ticket)
         return
     if op == "iq_reconcile":
         run = plan["runs"][-1]
@@ -314,3 +263,56 @@ def dashboard(s, tenant, t, cert):
             state = "Held"
         links.append(dict(x, state=state))
     return dict(cards=cards, links=links)
+
+
+def stage_scores(plan, p, actor, live, t, tenant, ticket):
+    require(plan["period"] == "2026" and plan["segment"] == "Medicare Advantage")
+    require(not plan.get("runs") or plan["runs"][-1].get("decision") == "Return")
+    data = json.loads(text(p, "packet", 600000))
+    if live:
+        attestation = signed(data.pop("attestation"))
+        require(
+            attestation
+            == dict(tenant=tenant, kind="CMS-HCC-2026-T", digest=digest(data)),
+            "Wrong scoring attestation",
+        )
+    require(
+        set(data) == {"cohort", "archive", "inputs", "results"}
+        and data["archive"] == ARCHIVE
+        and data["cohort"] == plan["fingerprint"]
+        and re.fullmatch("[a-f0-9]{64}", data["inputs"]),
+        "Check model release and original plan digest",
+    )
+    require(set(data["results"]) == {m["key"] for m in plan["members"]})
+    diffs = []
+    for m in plan["members"]:
+        row = data["results"][m["key"]]
+        require(
+            set(row) == {"segment", "scores", "hcc"}
+            and isinstance(row["scores"], dict)
+            and set(row["scores"]) == set(SEGMENTS)
+            and row["segment"] in SEGMENTS
+        )
+        require(
+            all(type(n) is int and 0 <= n <= 1000000 for n in row["scores"].values())
+        )
+        require(
+            isinstance(row["hcc"], list)
+            and all(re.fullmatch("HCC[0-9]{1,3}", v) for v in row["hcc"])
+        )
+        score = row["scores"][row["segment"]]
+        diffs.append(
+            dict(
+                member=m["key"], delta=score - m["raf"]["V28"], calculated=score, **row
+            )
+        )
+    plan.setdefault("runs", []).append(
+        dict(
+            results=diffs,
+            inputs=data["inputs"],
+            digest=digest(data),
+            actor=actor,
+            ticket=ticket,
+            day=str(t),
+        )
+    )
