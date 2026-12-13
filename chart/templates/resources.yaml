@@ -1,5 +1,6 @@
 {{- $name := .Chart.Name }}
 {{- if not (has .Values.scheduler (list "temporal" "cron")) }}{{ fail "choose temporal or cron" }}{{ end }}
+{{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
 {{- range $role := list "api" "worker" "outbox" "consumer" }}
 {{- if and (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
@@ -47,7 +48,13 @@ spec:
             capabilities: {drop: ["ALL"]}
           envFrom:
             - secretRef: {name: {{ $.Values.runtimeSecret }}}
+            {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
+            - secretRef: {name: {{ $.Values.ediSecret | quote }}}
+            {{- end }}
           env:
+            {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
+            - {name: EDI_CATALOG, value: /etc/medops/codes/catalog.csv}
+            {{- end }}
             {{- if and (eq $role "outbox") $.Values.fluvioConfigSecret }}
             - {name: HOME, value: /tmp}
             {{- end }}
@@ -63,6 +70,9 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
+            - {name: edi-codes, mountPath: /etc/medops/codes, readOnly: true}
+            {{- end }}
             {{- if and (eq $role "outbox") $.Values.fluvioConfigSecret }}
             - {name: fluvio, mountPath: /tmp/.fluvio, readOnly: true}
             {{- end }}
@@ -85,6 +95,10 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
+        - name: edi-codes
+          persistentVolumeClaim: {claimName: {{ $.Values.ediCatalogClaim | quote }}, readOnly: true}
+        {{- end }}
         {{- if and (eq $role "outbox") $.Values.fluvioConfigSecret }}
         - {name: fluvio, secret: {secretName: {{ $.Values.fluvioConfigSecret | quote }}, defaultMode: 0440}}
         {{- end }}

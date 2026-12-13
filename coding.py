@@ -7,11 +7,16 @@ import re
 from pathlib import Path
 from decimal import Decimal
 from datetime import date, datetime
+from functools import lru_cache
 from x12 import check
 
 
 def catalog(path, digest):
-    raw = Path(path).read_bytes()
+    return _approved_catalog(Path(path).read_bytes(), digest)
+
+
+@lru_cache(maxsize=2)
+def _approved_catalog(raw, digest):
     check(hashlib.sha256(raw).hexdigest() == digest, "Unapproved catalog")
     result = {}
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
@@ -81,6 +86,7 @@ def audit(kind, rows, comp, codes, payer):
                         diagnoses.append(fields[1])
                     if fields[0] in ("BBQ","BBR"):
                         procedures.append(fields[1])
+        check(len(diagnoses) <= 100 and len(procedures) <= 100, "Too many claim codes")
         require(diagnoses or kind=="837D","Missing diagnosis")
         total = Decimal(0)
         usage = {}

@@ -118,3 +118,41 @@ class Exchange(unittest.TestCase):
         e.work(self.db)
         self.assertEqual(post.call_args.args[0],e.BASE+e.PATHS["270"])
         self.assertEqual(self.client.get("/edi").json["files"][0]["state"],"response")
+
+    def test_catalog(self):
+        import tempfile,json
+        from pathlib import Path
+        from catalog_build import build
+        from coding import catalog
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = "00001 A00     0 category\n00002 A001    1 synthetic\n"
+            (root/"input").write_text(data)
+            source = dict(file="input",sha256=e.sha(data),system="DX",count=1,
+                          start="2026-01-01",end="2026-12-31")
+            manifest = root/"manifest"
+            manifest.write_text(json.dumps([source]))
+            output = root/"catalog.csv"
+            digest = build(manifest,output)
+            self.assertEqual(list(catalog(output,digest)),[("DX","A001")])
+            with self.assertRaises(ValueError):
+                catalog(output,"wrong")
+            manifest.write_text(json.dumps([source,source]))
+            with self.assertRaises(ValueError):
+                build(manifest,root/"overlap")
+
+    @patch("exchange.post")
+    def test_partner(self,post):
+        os.environ.update(EDI_PROVIDER="partner",EDI_URL="https://example.invalid/transactions")
+        uid = self.queue()
+        post.side_effect=[self.proof(),dict(id=uid,payer="ABC",receipt="demo")]
+        e.work(self.db)
+        self.assertEqual(self.client.get("/edi").json["files"][0]["state"],"receipt")
+
+    @patch("exchange.post")
+    def test_pin(self,post):
+        self.queue()
+        os.environ["EDI_PAYER"]="different"
+        e.work(self.db)
+        post.assert_not_called()
+        self.assertEqual(self.client.get("/edi").json["files"][0]["state"],"blocked")

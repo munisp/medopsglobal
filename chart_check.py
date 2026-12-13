@@ -47,3 +47,22 @@ subprocess.run(args, stdout=subprocess.DEVNULL, check=True)
 for bad in ("consumer=false", "dapr=false", "scheduler=cron", "apisixRoute=false"):
     assert subprocess.run(args + ["--set", bad], capture_output=True).returncode != 0
 print("PASS production profile")
+
+edition = args + ["--set", "ediSecret=edi-private"]
+assert subprocess.run(edition, capture_output=True).returncode != 0
+rendered = subprocess.check_output(edition + ["--set", "ediCatalogClaim=edi-codes"])
+seen = set()
+for obj in yaml.safe_load_all(rendered):
+    if not obj or obj["kind"] != "Deployment":
+        continue
+    k.validate(obj, "1.32.0", strict=True)
+    role = obj["metadata"]["labels"]["role"]
+    seen.add(role)
+    pod = obj["spec"]["template"]["spec"]
+    container = pod["containers"][0]
+    enabled = role in ("api", "worker")
+    assert ({"secretRef":{"name":"edi-private"}} in container["envFrom"]) == enabled
+    assert any(v["name"]=="edi-codes" and v["readOnly"]
+               for v in container["volumeMounts"]) == enabled
+assert seen == {"api","worker","consumer","outbox"}
+print("PASS EDI isolation")

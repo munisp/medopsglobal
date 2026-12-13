@@ -4,7 +4,7 @@ let state, selected, action, token='', busy=false
 document.title=cfg.brand
 for(const k of ['brand','label','sub','title'])$(k).textContent=cfg[k]
 for(const k of ['accent','glow'])document.documentElement.style.setProperty('--'+k,cfg[k])
-function buttons(keys){return keys.map((k,i)=>'<button class="'+(i?'':'primary')+'" data-act="'+k+'">'+esc(cfg.forms[k][0])+'</button>').join('')}
+function buttons(keys){return keys.filter(k=>k!=='remit'||state?.demo!==false).map((k,i)=>'<button class="'+(i?'':'primary')+'" data-act="'+k+'">'+esc(cfg.forms[k][0])+'</button>').join('')}
 $('top').innerHTML=buttons(cfg.top)
 function download(name,data){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
@@ -17,6 +17,7 @@ async function sync(fields){
  if(res.status===402)throw Error('An active subscription is required. Open Billing.');if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'Request failed • '+res.status)
  state=await res.json()
  $('mode').textContent=state.demo?'Sandbox  /  Synthetic records only':'Workspace';$('logout').hidden=state.demo
+ if(state.demo===false)$('top').innerHTML=buttons(cfg.top)
  $('stats').innerHTML=state.metrics.map(([k,v])=>'<article>'+esc(k)+'<strong>'+esc(v)+'</strong></article>').join('')
  $('filter').innerHTML=['All statuses',...new Set(state.rows.map(r=>r.status))].map(s=>'<option>'+esc(s)+'</option>').join('')
  render()

@@ -22,9 +22,13 @@ GUIDES = {
 }
 
 
+class ValidationError(ValueError):
+    """Safe message with no transaction content."""
+
+
 def check(ok, msg="Invalid X12 envelope"):
     if not ok:
-        raise ValueError(msg)
+        raise ValidationError(msg)
 
 
 def parse(raw):

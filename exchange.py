@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from flask import request, abort
-from x12 import parse, check, guide_check
+from x12 import ValidationError, parse, check, guide_check
 from coding import catalog, audit
 
 PATHS = {
@@ -63,6 +63,8 @@ def inspect(raw, outbound):
     check([isa[6].strip(),isa[8].strip()]==(parties if outbound else parties[::-1]),
           "Unexpected interchange partners")
     check(isa[15]==env("EDI_USAGE","T"), "Wrong environment")
+    if isa[15]=="P":
+        check(env("EDI_LIVE")=="authorized" and env("EDI_ENROLLMENT"), "Live route disabled")
     errors = []
     if outbound:
         check(kind in set(PATHS)|{"278","820","834"}, "Inbound only")
@@ -242,6 +244,8 @@ def install(app,db,identity,billing,issuer):
                         q("DELETE FROM edi_claims WHERE tenant=? AND id=?",(tenant,uid))
                 log(q,tenant,uid,actor,state)
                 return {"id":uid,"state":state}
+        except ValidationError as exc:
+            return {"error":str(exc)},422
         except (KeyError,ValueError,TypeError,IndexError,OSError,InvalidToken,ArithmeticError):
             return {"error":"Check envelope, catalog, guide, duplicate controls, route or review state"},422
 

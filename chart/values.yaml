@@ -13,3 +13,5 @@ apisixRoute: false
 daprKafkaSecret: medops-global-kafka
 fluvioConfigSecret: ""
 production: false
+ediSecret: ""
+ediCatalogClaim: ""
