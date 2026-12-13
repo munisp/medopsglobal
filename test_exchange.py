@@ -401,3 +401,72 @@ class Exchange(unittest.TestCase):
         self.assertIn("Prohibited procedure pair", errors)
         self.assertIn("Diagnosis coverage review", errors)
         self.assertIn("Exceeds unit limit", errors)
+
+    @patch("exchange.guide_check", return_value=True)
+    def test_signed_bank_replay(self, _):
+        self.signed_bank(True)
+
+    @patch("exchange.guide_check", return_value=True)
+    def test_era_first(self, _):
+        self.signed_bank(False)
+
+    def signed_bank(self, bank_first):
+        import base64, json
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        key = Ed25519PrivateKey.generate()
+        enc = lambda b: base64.b64encode(b).decode()
+        os.environ["EDI_BANK_PUBLIC"] = enc(key.public_key().public_bytes_raw())
+
+        def batch(deposit="BANK1", amount=8000):
+            raw = json.dumps(
+                dict(
+                    tenant="a",
+                    payer="ABC",
+                    usage="T",
+                    receiver="CLINIC",
+                    currency="USD",
+                    status="settled",
+                    credits=[
+                        dict(deposit=deposit, cents=amount, trace="EFT1", origin="ORG")
+                    ],
+                )
+            ).encode()
+            return dict(
+                action="bank_batch", payload=enc(raw), signature=enc(key.sign(raw))
+            )
+
+        def send(data):
+            return self.client.post("/edi", json=data)
+
+        def state():
+            return self.client.get("/edi").json
+
+        self.assertEqual(send(dict(batch(), signature=enc(b"bad"))).status_code, 422)
+        if bank_first:
+            self.assertEqual(send(batch()).json["inserted"], 1)
+            self.assertEqual(state()["credits"], {"waiting": 1})
+        raw = assemble(
+            "835",
+            "HUB",
+            "CLINIC",
+            44,
+            [
+                ["BPR", "I", "80", "C", "ACH"],
+                ["TRN", "1", "EFT1", "ORG"],
+                ["CLP", "CL1", "1", "100", "80"],
+                ["CAS", "CO", "45", "20"],
+            ],
+        )
+        uid = send(dict(action="receive", x12=raw)).json["id"]
+        if not bank_first:
+            self.assertEqual(state()["files"][0]["bank"], "waiting")
+            self.assertEqual(send(batch()).json["inserted"], 1)
+        self.assertEqual(send(batch()).json["inserted"], 0)
+        self.assertEqual(state()["files"][0]["bank"], "matched")
+        self.assertEqual(send(batch(amount=8100)).status_code, 422)
+        self.user = "reviewer"
+        self.assertEqual(send(dict(action="match_bank", id=uid)).status_code, 422)
+        self.assertEqual(send(batch("BANK2")).status_code, 200)
+        self.assertEqual(state()["files"][0]["bank"], "review")
+        self.assertEqual(state()["credits"], {"review": 2})

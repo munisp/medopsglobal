@@ -7,7 +7,7 @@ import uuid
 import time
 from urllib.parse import urlsplit
 import requests
-import edi_links, edi_release, edi_inbox
+import edi_deposits, edi_links, edi_release, edi_inbox
 from cryptography.fernet import Fernet, InvalidToken
 from flask import request, abort
 from x12 import ValidationError, parse, check, guide_check
@@ -38,6 +38,7 @@ def read(value):
 
 def init(q):
     edi_links.init(q)
+    edi_deposits.init(q)
     edi_inbox.init(q)
     q("""CREATE TABLE IF NOT EXISTS edi_files(
         tenant TEXT, id TEXT, fingerprint TEXT, kind TEXT, state TEXT, author TEXT,
@@ -77,6 +78,7 @@ def route():
                     "PARTNERSHIP",
                     "DOWNLOAD_HOSTS",
                     "POLL",
+                    "BANK_PUBLIC",
                 )
             ]
         )
@@ -278,10 +280,28 @@ def install(app, db, identity, billing, issuer):
                     WHERE tenant=? ORDER BY updated DESC,id LIMIT 200""",
                     (tenant,),
                 ).fetchall()
+                states = dict(
+                    q(
+                        "SELECT uid,state FROM edi_eras WHERE tenant=? AND scope=? AND uid IN (SELECT id FROM edi_files WHERE tenant=? ORDER BY updated DESC,id LIMIT 200)",
+                        (tenant, edi_links.scope(), tenant),
+                    ).fetchall()
+                )
+                credits = dict(
+                    q(
+                        "SELECT state,COUNT(*) FROM edi_credits WHERE tenant=? AND scope=? GROUP BY state",
+                        (tenant, edi_links.scope()),
+                    ).fetchall()
+                )
                 return {
+                    "signed": bool(env("EDI_BANK_PUBLIC")),
+                    "credits": credits,
                     "files": [
-                        dict(zip(("id", "kind", "state", "updated"), r)) for r in rows
-                    ]
+                        dict(
+                            zip(("id", "kind", "state", "updated"), r),
+                            bank=states.get(r[0]),
+                        )
+                        for r in rows
+                    ],
                 }
         if not request.is_json or not isinstance(request.json, dict):
             abort(400)
@@ -295,10 +315,11 @@ def install(app, db, identity, billing, issuer):
             "reconcile",
             "cancel",
             "match_bank",
+            "bank_batch",
         ):
             abort(400)
         if (
-            action in ("approve", "reconcile", "cancel", "match_bank")
+            action in ("approve", "reconcile", "cancel", "match_bank", "bank_batch")
             and "edi_reviewer" not in roles
         ):
             abort(403)
@@ -306,6 +327,12 @@ def install(app, db, identity, billing, issuer):
             abort(403)
         try:
             with db() as q:
+                if action == "bank_batch":
+                    if env("EDI_USAGE") == "P":
+                        edi_release.verify(route())
+                    proof, count = edi_deposits.ingest(q, tenant, p)
+                    log(q, tenant, proof, actor, "bank_batch")
+                    return {"inserted": count}
                 if action in ("stage", "approve") and not billing.valid(q, tenant):
                     abort(402)
                 if action in ("stage", "receive"):
@@ -334,6 +361,8 @@ def install(app, db, identity, billing, issuer):
                         "Duplicate interchange",
                     )
                     edi_links.index(q, tenant, uid, raw, outbound)
+                    if kind == "835":
+                        edi_deposits.register(q, tenant, uid, raw)
                     if outbound and kind.startswith("837"):
                         claim = next(r for r in body if r[0] == "CLM")
                         key = sha(
@@ -384,6 +413,9 @@ def install(app, db, identity, billing, issuer):
                         return review, 200, {"Cache-Control": "no-store"}
                     check(author != actor, "Independent review required")
                     if action == "match_bank":
+                        check(
+                            not env("EDI_BANK_PUBLIC"), "Signed bank evidence required"
+                        )
                         check(old == "received" and pin == route())
                         if env("EDI_USAGE") == "P":
                             edi_release.verify(pin)
@@ -459,6 +491,15 @@ def remit(q, tenant, actor, uid):
         (tenant, uid, route()),
     ).fetchone()
     check(row, "Choose a received 835")
+    if env("EDI_BANK_PUBLIC"):
+        edi_deposits.lock(q, tenant)
+        check(
+            q(
+                "SELECT uid FROM edi_eras WHERE tenant=? AND uid=? AND state='matched'",
+                (tenant, uid),
+            ).fetchone(),
+            "Bank review required",
+        )
     edi_release.verify(route())
     check(
         q(

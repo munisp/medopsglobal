@@ -22,3 +22,13 @@ For Stedi use EDI_POLL=1, EDI_PARTNERSHIP matching the dedicated partnership, ED
 The X12 tab download contains the matching outbound IDs with counts for ambiguous and unmatched references. Matching uses tenant and route scoped hashes of group or set controls, claim references and trace numbers. Only newly indexed files are eligible. Check original 999, 277CA, 271, 277 and 835 contents before acting. A link does not change claim status.
 
 For 835s review statement in the download. Amounts are cents. CAS is counted in claim balances, PLB reduces the payment total by its signed amount. An independent edi_reviewer enters deposit ID, originator, trace and cents from a trusted bank record. Only balanced credit ACH transactions pass. Duplicate IDs and traces are rejected. This is manual bank evidence entry, not a bank feed. The existing allocation workflow remains conservative. PLB, reversals, denials, nonstandard delimiters and unresolved variances need accounting review. No automatic cash movements or write-offs occur.
+
+### Optional signed bank feed
+
+To replace manual matching, set EDI_BANK_PUBLIC before staging the first file. This is the base64 raw Ed25519 public key of an approved bank or treasury adapter. It is bound to the signed route. Use a separate signing key from the release authority. Sign the exact UTF-8 JSON bytes of each batch. The file uploaded by the reviewer contains payload and signature, both base64 strings. An authorized treasury integration can POST these fields with action bank_batch to /edi using the existing reviewer role and tenant context. Example decoded payload with fictional identifiers follows.
+
+```json
+{"tenant":"demo","payer":"ABC","usage":"T","receiver":"CLINIC","currency":"USD","status":"settled","credits":[{"deposit":"BANK1","origin":"ORG","trace":"EFT1","cents":8000}]}
+```
+
+Each file can carry up to 500 settled credits. The receiver must match EDI_SENDER. The credit and ERA may arrive in either order. Ambiguous traces, amount differences or adjustment exceptions hold the match for review. A repeated deposit with different details rejects the batch. Preserve the signed source file in the approved treasury archive. The application stores keyed hashes, cent amounts and matching status. With a public key configured, manual deposit matching is disabled. Existing pending ERAs must be drained before changing modes. This interface requires a bank-specific adapter or signed export. No direct bank connection is included.

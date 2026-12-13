@@ -9,7 +9,7 @@
  }
  async function show(){
    const panel=$('panel')
-   const {files}=await call()
+   const {files,signed,credits}=await call()
    panel.innerHTML='<h2>X12 exchange</h2><p>Receipts do not establish payer acceptance. Review the reply before proceeding.</p><input type="file" aria-label="X12 file"><p role="status"></p>'
    const input=panel.querySelector('input')
    function add(parent,label,fn){
@@ -27,11 +27,20 @@
      await call({action:op,x12:await input.files[0].text()})
      await show()
    })
+   if(signed){
+     panel.querySelector('[role=status]').textContent='Bank credits · '+(credits.matched||0)+' matched · '+(credits.waiting||0)+' waiting · '+(credits.review||0)+' for review'
+     add(panel,'Import signed bank file',async()=>{
+       if(!input.files.length)throw Error('Select a signed file')
+       const {payload,signature}=JSON.parse(await input.files[0].text())
+       await call({action:'bank_batch',payload,signature})
+       await show()
+     })
+   }
    add(panel,'Refresh',show)
    for(const f of files){
      const row=document.createElement('article')
      const info=document.createElement('p')
-     info.textContent=f.kind+' · '+f.state+' · '+f.id.slice(0,10)
+     info.textContent=f.kind+' · '+f.state+' · '+f.id.slice(0,10)+(f.bank?' · deposit '+f.bank:'')
      row.append(info)
      const run=async(op,extra={})=>{await call({action:op,id:f.id,...extra});await show()}
      add(row,'Download for review',async()=>{
@@ -49,7 +58,7 @@
          const ticket=prompt('Enter verified partner evidence ticket for '+outcome)
          if(ticket)return run('reconcile',{ticket,outcome})
        })
-     if(f.kind==='835'&&f.state==='received')add(row,'Match bank deposit',async()=>{
+     if(!signed&&f.kind==='835'&&f.state==='received')add(row,'Match bank deposit',async()=>{
        const data={}
        for(const [key,label] of Object.entries({deposit:'Unique bank deposit ID',origin:'Originator ID',trace:'EFT trace number',amount:'Deposit amount in cents'})){
          data[key]=prompt(label)

@@ -4,7 +4,7 @@ import json, os, time, uuid
 from urllib.parse import urlsplit
 import requests
 from x12 import check
-import edi_links as links, edi_release
+import edi_links as links, edi_release, edi_deposits
 
 BASE = "https://core.us.stedi.com/2023-08-01"
 
@@ -135,6 +135,8 @@ def poll(db):
             ).rowcount:
                 if state == "received":
                     links.index(q, t, uid, raw, False)
+                    if kind == "835":
+                        edi_deposits.register(q, t, uid, raw)
                 e.log(q, t, uid, "mailbox", state)
             else:
                 uid = q(
