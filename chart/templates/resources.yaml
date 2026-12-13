@@ -11,8 +11,8 @@
 {{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
 {{- if and .Values.production (or (not .Values.ediSecret) (not .Values.ediCatalogClaim) (not .Values.ediAuthority)) }}{{ fail "production needs EDI mounts and approval authority" }}{{ end }}
 {{- if and .Values.production (or (not .Values.sloAuthority) (not .Values.sloReport)) }}{{ fail "production requires monitor authority and report names" }}{{ end }}
-{{- range $role := list "api" "worker" "outbox" "consumer" }}
-{{- if and (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
+{{- range $role := list "api" "worker" "outbox" "consumer" "analytics" }}
+{{- if and (or (ne $role "analytics") $.Values.analyticsWorker) (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -70,8 +70,13 @@ spec:
             - secretRef: {name: {{ $.Values.advisorSecret | quote }}}
             {{- end }}
           env:
-            {{- if and $.Values.advisorClaim (eq $role "api") }}
+            {{- if and $.Values.advisorClaim (has $role (list "api" "analytics")) }}
             - {name: MEDOPS_AI_DIR, value: /etc/medops/advisor}
+            {{- if eq $role "analytics" }}
+            - name: MEDOPS_RELEASE_PUBLIC
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.advisorSecret | quote }}, key: MEDOPS_RELEASE_PUBLIC}
+            {{- end }}
             {{- end }}
             {{- if and $.Values.pushSecret (eq $role "worker") }}
             - {name: APNS_KEY_FILE, value: /etc/medops/push/apple.p8}
@@ -105,7 +110,7 @@ spec:
             - {name: MEDOPS_MEDICATION_SHA256, value: {{ required "Set medicationDigest" $.Values.medicationDigest | quote }}}
             - {name: MEDOPS_MEDICATION_TENANT, value: {{ required "Set medicationTenant" $.Values.medicationTenant | quote }}}
             {{- end }}
-            {{- if and $.Values.iqAuthority (eq $role "api") }}
+            {{- if and $.Values.iqAuthority (has $role (list "api" "analytics")) }}
             - name: MEDOPS_IQ_AUTHORITY
               valueFrom:
                 configMapKeyRef: {name: {{ $.Values.iqAuthority | quote }}, key: publicKey}
@@ -144,7 +149,7 @@ spec:
             {{- if and $.Values.pushSecret (eq $role "worker") }}
             - {name: push, mountPath: /etc/medops/push, readOnly: true}
             {{- end }}
-            {{- if and $.Values.advisorClaim (eq $role "api") }}
+            {{- if and $.Values.advisorClaim (has $role (list "api" "analytics")) }}
             - {name: advisor, mountPath: /etc/medops/advisor, readOnly: true}
             {{- end }}
             {{- if and $.Values.filingClaim (eq $role "api") }}
@@ -173,6 +178,8 @@ spec:
             httpGet: {path: /health, port: http}
             initialDelaySeconds: 25
             timeoutSeconds: 4
+          {{- else if eq $role "analytics" }}
+          command: ["python","main.py","analytics"]
           {{- else if eq $role "consumer" }}
           command: ["python","stream.py"]
           {{- else if eq $role "outbox" }}
@@ -185,7 +192,7 @@ spec:
         - name: push
           secret: {secretName: {{ $.Values.pushSecret | quote }}}
         {{- end }}
-        {{- if and $.Values.advisorClaim (eq $role "api") }}
+        {{- if and $.Values.advisorClaim (has $role (list "api" "analytics")) }}
         - name: advisor
           persistentVolumeClaim: {claimName: {{ $.Values.advisorClaim | quote }}, readOnly: true}
         {{- end }}

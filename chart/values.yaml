@@ -36,3 +36,4 @@ populationJob:
   outputClaim: ""
   settingsSecret: ""
   run: ""
+analyticsWorker: false

@@ -12,3 +12,4 @@ ediCatalogClaim: medops-global-codes
 ediAuthority: medops-global-approval
 fluvioConfigSecret: medops-global-fluvio
 iqAuthority: medops-iq-approval
+analyticsWorker: true

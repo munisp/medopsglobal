@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Advanced analytics, healthcare digital twin and 12 agents](docs/ADVANCED-ANALYTICS.md) · [Synthetic benchmark results](docs/analytics-benchmark.json)
+
 [Population Intelligence, synthetic pilot and reference pipeline](docs/POPULATION-INTELLIGENCE.md)
 
 [Recovery intelligence and release guide](docs/AI-RELEASE.md) · [Advisor preview](docs/Advisor.png)

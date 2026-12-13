@@ -357,6 +357,16 @@ with sync_playwright() as p:
                 page.locator(".pi-panel summary").last.click()
                 page.wait_for_selector("text=60% V28")
                 assert not errors, errors
+                open_page("Command")
+                page.wait_for_selector("#cmSim")
+                page.fill("#cmSim input[name=staff]", "8")
+                page.click("#cmSim .primary")
+                page.wait_for_selector("#cmForecast svg")
+                page.fill("#cmAsk input", "How is workload?")
+                page.click("#cmAsk button")
+                page.wait_for_selector('[data-name="Workforce"][open]')
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                assert not errors, errors
                 page.context.set_offline(True)
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_selector("text=You are offline")

@@ -1,0 +1,566 @@
+{
+  "date": "2026-12-13",
+  "synthetic": true,
+  "environment": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "pyarrow": "26.0.1",
+    "architecture": "x86_64",
+    "scope": "local batch and separate loopback API trials, no external identity or customer data"
+  },
+  "batch": {
+    "claims": 1000000000,
+    "billed": 10249922661300,
+    "paid": 6518867227680,
+    "denied": 205000160,
+    "open_cents": 3731055433620,
+    "members": 10000000,
+    "model": "denial-beta-v1-41af3037f4327463",
+    "years": [
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "seconds": 12.809,
+    "members_hour": 2810627006,
+    "holdout": 100000000,
+    "brier": 0.152403,
+    "baseline_brier": 0.162963,
+    "synthetic": true,
+    "elapsed_with_generation": 66.89,
+    "parquet_bytes": 2958745122
+  },
+  "population": {
+    "synthetic": true,
+    "seed": 431,
+    "year": 2026,
+    "train": 25000,
+    "calibration": 5000,
+    "holdout": 5000,
+    "pilot": 500,
+    "validation": {
+      "pairs": 29108,
+      "claims_only": {
+        "pairs": 29108,
+        "brier": 0.08719,
+        "baseline_brier": 0.09212
+      },
+      "brier": 0.05068,
+      "baseline_brier": 0.09212,
+      "prevalence": 10.45,
+      "top_decile_precision": 64.5,
+      "calibration": [
+        {
+          "bin": "1",
+          "observed": 0.77,
+          "n": 3389,
+          "predicted": 0.44
+        },
+        {
+          "bin": "2",
+          "observed": 1.3,
+          "n": 4447,
+          "predicted": 0.95
+        },
+        {
+          "bin": "3",
+          "observed": 1.69,
+          "n": 9034,
+          "predicted": 2.2
+        },
+        {
+          "bin": "4",
+          "observed": 3.96,
+          "n": 4895,
+          "predicted": 3.58
+        },
+        {
+          "bin": "5",
+          "observed": 15.32,
+          "n": 3330,
+          "predicted": 15.34
+        },
+        {
+          "bin": "6",
+          "observed": 20.36,
+          "n": 1812,
+          "predicted": 19.9
+        },
+        {
+          "bin": "7",
+          "observed": 65.59,
+          "n": 1145,
+          "predicted": 63.23
+        },
+        {
+          "bin": "8",
+          "observed": 91.7,
+          "n": 843,
+          "predicted": 92.52
+        },
+        {
+          "bin": "9",
+          "observed": 97.18,
+          "n": 213,
+          "predicted": 97.97
+        }
+      ]
+    },
+    "graph_edges": 376,
+    "review_yield": {
+      "Discovery": {
+        "correct": 17,
+        "n": 26
+      },
+      "Integrity": {
+        "correct": 25,
+        "n": 47
+      }
+    },
+    "metrics": {
+      "prior": 642,
+      "observed": 757,
+      "expected": 1235.0,
+      "recaptured": 350,
+      "population_progress": 28.34,
+      "recapture_rate": 54.52,
+      "retrievals": 50,
+      "cost": 200000
+    },
+    "hash": "fe4c5db027500ecdd1b1e679eee1976178e73e2f783ddde1124876e48dc24b7b"
+  },
+  "evidence": [
+    {
+      "retention": 1,
+      "guard": {
+        "mode": "graph",
+        "evidence_per_member": 4.514,
+        "density_ratio": 0.9998,
+        "reference_density": 4.5148
+      },
+      "retrievals": 50,
+      "discovery": 26
+    },
+    {
+      "retention": 0.5,
+      "guard": {
+        "mode": "claims",
+        "evidence_per_member": 2.294,
+        "density_ratio": 0.5081,
+        "reference_density": 4.5148
+      },
+      "retrievals": 50,
+      "discovery": 9
+    },
+    {
+      "retention": 0,
+      "guard": {
+        "mode": "claims",
+        "evidence_per_member": 0.0,
+        "density_ratio": 0.0,
+        "reference_density": 4.5148
+      },
+      "retrievals": 50,
+      "discovery": 9
+    }
+  ],
+  "thresholds_ms": {
+    "event": 5000,
+    "dashboard_p95": 2000,
+    "payment_p95": 500
+  },
+  "development": {
+    "initial_and_tuning": [
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 1045.6,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.11,
+          "errors": 0,
+          "p95_ms": 104.01,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.331,
+          "errors": 0,
+          "p95_ms": 304.81,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 6.458,
+          "errors": 0,
+          "p95_ms": 5414.34,
+          "target_ms": 2000,
+          "passed": false
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 1052.7,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.109,
+          "errors": 0,
+          "p95_ms": 101.06,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.123,
+          "errors": 0,
+          "p95_ms": 114.61,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.911,
+          "errors": 0,
+          "p95_ms": 2000.92,
+          "target_ms": 2000,
+          "passed": false
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 955.7,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.11,
+          "errors": 0,
+          "p95_ms": 101.8,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.103,
+          "errors": 0,
+          "p95_ms": 86.52,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.766,
+          "errors": 0,
+          "p95_ms": 2016.54,
+          "target_ms": 2000,
+          "passed": false
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 1002.4,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.196,
+          "errors": 0,
+          "p95_ms": 189.83,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.111,
+          "errors": 0,
+          "p95_ms": 90.9,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.44,
+          "errors": 0,
+          "p95_ms": 1800.95,
+          "target_ms": 2000,
+          "passed": true
+        }
+      }
+    ],
+    "threaded": [
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 998.1,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.375,
+          "errors": 0,
+          "p95_ms": 319.4,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.159,
+          "errors": 0,
+          "p95_ms": 110.15,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.621,
+          "errors": 0,
+          "p95_ms": 2059.7,
+          "target_ms": 2000,
+          "passed": false
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 959.8,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.144,
+          "errors": 0,
+          "p95_ms": 135.02,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.255,
+          "errors": 0,
+          "p95_ms": 202.79,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.155,
+          "errors": 0,
+          "p95_ms": 1543.65,
+          "target_ms": 2000,
+          "passed": true
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 983.2,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.18,
+          "errors": 0,
+          "p95_ms": 152.6,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.098,
+          "errors": 0,
+          "p95_ms": 70.55,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.227,
+          "errors": 0,
+          "p95_ms": 1665.21,
+          "target_ms": 2000,
+          "passed": true
+        }
+      }
+    ],
+    "buffers": [
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 1058.3,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.319,
+          "errors": 0,
+          "p95_ms": 305.75,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.161,
+          "errors": 0,
+          "p95_ms": 101.14,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.739,
+          "errors": 0,
+          "p95_ms": 2013.16,
+          "target_ms": 2000,
+          "passed": false
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 937.2,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.272,
+          "errors": 0,
+          "p95_ms": 262.45,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.095,
+          "errors": 0,
+          "p95_ms": 78.3,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.443,
+          "errors": 0,
+          "p95_ms": 1790.22,
+          "target_ms": 2000,
+          "passed": true
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 991.3,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.287,
+          "errors": 0,
+          "p95_ms": 260.38,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.117,
+          "errors": 0,
+          "p95_ms": 101.44,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.442,
+          "errors": 0,
+          "p95_ms": 1790.06,
+          "target_ms": 2000,
+          "passed": true
+        }
+      }
+    ]
+  },
+  "release": [
+    {
+      "environment": "loopback synthetic single tenant",
+      "event_ms": 967.8,
+      "event_passed": true,
+      "predict50": {
+        "clients": 50,
+        "seconds": 0.175,
+        "errors": 0,
+        "p95_ms": 165.11,
+        "target_ms": 500,
+        "passed": true
+      },
+      "dashboard250": {
+        "clients": 250,
+        "seconds": 0.105,
+        "errors": 0,
+        "p95_ms": 74.36,
+        "target_ms": 2000,
+        "passed": true
+      },
+      "dashboard5000": {
+        "clients": 5000,
+        "seconds": 2.324,
+        "errors": 0,
+        "p95_ms": 1737.66,
+        "target_ms": 2000,
+        "passed": true
+      }
+    },
+    {
+      "environment": "loopback synthetic single tenant",
+      "event_ms": 1034.5,
+      "event_passed": true,
+      "predict50": {
+        "clients": 50,
+        "seconds": 0.234,
+        "errors": 0,
+        "p95_ms": 208.41,
+        "target_ms": 500,
+        "passed": true
+      },
+      "dashboard250": {
+        "clients": 250,
+        "seconds": 0.096,
+        "errors": 0,
+        "p95_ms": 86.68,
+        "target_ms": 2000,
+        "passed": true
+      },
+      "dashboard5000": {
+        "clients": 5000,
+        "seconds": 2.372,
+        "errors": 0,
+        "p95_ms": 1678.46,
+        "target_ms": 2000,
+        "passed": true
+      }
+    },
+    {
+      "environment": "loopback synthetic single tenant",
+      "event_ms": 977.6,
+      "event_passed": true,
+      "predict50": {
+        "clients": 50,
+        "seconds": 0.27,
+        "errors": 0,
+        "p95_ms": 256.9,
+        "target_ms": 500,
+        "passed": true
+      },
+      "dashboard250": {
+        "clients": 250,
+        "seconds": 0.108,
+        "errors": 0,
+        "p95_ms": 76.92,
+        "target_ms": 2000,
+        "passed": true
+      },
+      "dashboard5000": {
+        "clients": 5000,
+        "seconds": 2.181,
+        "errors": 0,
+        "p95_ms": 1585.83,
+        "target_ms": 2000,
+        "passed": true
+      }
+    }
+  ]
+}

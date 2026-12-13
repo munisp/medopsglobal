@@ -77,12 +77,12 @@ for obj in yaml.safe_load_all(rendered):
     seen.add(role)
     container0 = obj["spec"]["template"]["spec"]["containers"][0]
     names = {x["name"] for x in container0["env"]}
-    assert ("MEDOPS_AI_DIR" in names) == (role == "api")
+    assert ("MEDOPS_AI_DIR" in names) == (role in ("api", "analytics"))
     assert ("APNS_KEY_FILE" in names) == (role == "worker")
     assert ("MEDOPS_FILING_ROOT" in names) == (role == "api")
     assert ("MEDOPS_RECEIPT_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_MEDICATION_FILE" in names) == (role == "api")
-    assert ("MEDOPS_IQ_AUTHORITY" in names) == (role == "api")
+    assert ("MEDOPS_IQ_AUTHORITY" in names) == (role in ("api", "analytics"))
     assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
     assert ("MEDOPS_SLO_FILE" in names) == (role == "worker")
     pod = obj["spec"]["template"]["spec"]
@@ -91,7 +91,7 @@ for obj in yaml.safe_load_all(rendered):
         "worker": "delivery",
     }.get(role)
     assert ("APNS_KEY_FILE" in names) == (role == "worker")
-    assert ("MEDOPS_AI_DIR" in names) == (role == "api")
+    assert ("MEDOPS_AI_DIR" in names) == (role in ("api", "analytics"))
     container = pod["containers"][0]
     enabled = role in ("api", "worker")
     assert ({"secretRef": {"name": "edi-private"}} in container["envFrom"]) == enabled
@@ -102,7 +102,7 @@ for obj in yaml.safe_load_all(rendered):
         )
         == enabled
     )
-assert seen == {"api", "worker", "consumer", "outbox"}
+assert seen == {"analytics", "api", "worker", "consumer", "outbox"}
 print("PASS EDI isolation")
 
 for pilot in ("stedi", "partner", "plan"):
@@ -167,3 +167,24 @@ for mode in ("lake", "prepare", "reference"):
     assert c["volumeMounts"][0]["readOnly"] and c["args"][0] == mode
     assert ("envFrom" in c) == (mode != "lake")
 print("PASS isolated population jobs")
+docs = yaml.safe_load_all(
+    subprocess.check_output(
+        ["helm", "template", "medops-global", "chart"]
+        + [
+            "--set",
+            "analyticsWorker=true,advisorSecret=analytical,advisorClaim=approved,iqAuthority=iq",
+        ]
+    )
+)
+pod = next(
+    o["spec"]["template"]["spec"]
+    for o in docs
+    if o
+    and o["kind"] == "Deployment"
+    and o["metadata"]["labels"]["role"] == "analytics"
+)
+assert pod["containers"][0]["command"] == ["python", "main.py", "analytics"]
+assert all(
+    "analytical" != r["secretRef"]["name"] for r in pod["containers"][0]["envFrom"]
+)
+print("PASS analytics worker")

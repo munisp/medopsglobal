@@ -213,3 +213,21 @@
 .pi-group{border-top:1px solid #dce4ed;padding:10px 0}
 .pi-group summary{cursor:pointer;color:#123857;font-weight:650;padding:8px 1px}
 .pi-case{margin-top:-4px;border-left:4px solid #007064;background:#f7fbfc}
+#cm{overflow-wrap:anywhere}
+.cm-stamp,.cm-agent summary{padding:12px 0;color:#284460;line-height:1.6}
+.cm-stamp button{margin-left:8px}
+.cm-agent{border-top:1px solid #d5e2ea;padding:5px 0}
+.cm-agent summary{cursor:pointer}
+.cm-tag{color:#00574f;background:#e1f6ee;padding:4px 9px;border-radius:15px;font-size:.8rem;font-weight:bold;display:inline-block}
+.cm-tag[data-state="Review"]{color:#8c3b06;background:#fff0d7}
+.cm-tag[data-state="Unavailable"]{color:#435769;background:#e8edf2}
+.cm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr));gap:12px;margin:18px 0}
+.cm-fields label{display:grid;gap:6px;align-content:end;color:#234561}
+.cm-fields input,#cm .actions input{width:100%;min-width:0}
+#cm .actions input{flex:1 1 220px}
+.cm-curve{margin:12px 0;padding:15px;background:#f4f9fc;border-radius:12px}
+.cm-curve svg{max-height:235px;width:100%}
+.cm-curve text{fill:#394f65;font-size:13px}
+.cm-curve b{color:#5553ad}.cm-curve strong{color:#05776b}
+.cm-values{margin:5px 0}.cm-values>div{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e7eef3;padding:5px 0}
+.cm-values dt{max-width:100%;color:#335371}.cm-values dd{margin:0 0 0 auto;flex:1 1 51%;text-align:right;min-width:0}

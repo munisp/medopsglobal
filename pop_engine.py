@@ -1,5 +1,6 @@
 """Aggregate reference graph and member-level review signals. Never writes diagnoses."""
 
+import adaptive
 from collections import Counter, defaultdict
 from math import sqrt, log, exp
 import datetime as dt
@@ -144,10 +145,22 @@ def estimate(row, model):
 def calibrate(model, calibration):
     bins = defaultdict(Counter)
     prior = defaultdict(Counter)
+    claims = defaultdict(Counter)
+    observations = signals = 0
     for r in calibration:
+        observations += 1
+        signals += adaptive.supports(r["context"])
         for k, b, y in estimate(r, model):
             bins[str(b)][y] += 1
             prior[k][y] += 1
+            claims[adaptive.bucket(r["context"], k)][y] += 1
+    require(observations > 0)
+    model["support_density"] = round(signals / observations, 5)
+    model["claims"] = {
+        i: [c[1], c.total()]
+        for i, c in claims.items()
+        if c.total() >= 40 and min(c[0], c[1]) >= 11
+    }
     model["baseline"] = {k: (v[1] + 1) / (v.total() + 2) for k, v in prior.items()}
     model["calibration"] = {
         i: [c[1], c.total()] for i, c in bins.items() if c.total() >= 50
@@ -164,8 +177,14 @@ def evaluate(model, rows):
     err = baseline = 0
     bins = defaultdict(Counter)
     selected = []
+    alt = ref = count = 0
     for r in rows:
         for k, b, y in estimate(r, model):
+            other = adaptive.fallback(model, r["context"], k)
+            if other is not None:
+                count += 1
+                alt += (other - y) ** 2
+                ref += (model["baseline"][k] - y) ** 2
             if str(b) not in model["calibration"]:
                 continue
             a, d = model["calibration"][str(b)]
@@ -181,6 +200,11 @@ def evaluate(model, rows):
     top = selected[: max(1, n // 10)]
     return dict(
         pairs=n,
+        claims_only=dict(
+            pairs=count,
+            brier=round(alt / count, 5) if count else None,
+            baseline_brier=round(ref / count, 5) if count else None,
+        ),
         brier=round(err / n, 5),
         baseline_brier=round(baseline / n, 5),
         prevalence=ratio(events, n),
@@ -243,6 +267,9 @@ def analyze(plan, packet):
         require(isinstance(src, str) and set(edges) <= set(keys))
         for a, n in edges.values():
             require(11 <= a <= n - 11 and n <= model["n"])
+    guard = adaptive.monitor(model, validation, context)
+    if guard["mode"] == "unmonitored" and not packet["synthetic"]:
+        guard["mode"] = "hold"
     cost = Counter()
     groups = defaultdict(Counter)
     totals = defaultdict(Counter)
@@ -287,12 +314,19 @@ def analyze(plan, packet):
                 kind = "Integrity"
                 probability = None
             else:
-                if k in m["prior"] or not links:
+                if k in m["prior"] or guard["mode"] == "hold":
                     continue
                 cell = model["calibration"].get(str(int(raw * 10)))
-                if not cell:
-                    continue
-                probability = round((cell[0] + 1) / (cell[1] + 2), 4)
+                if guard["mode"] == "claims":
+                    probability = adaptive.fallback(model, x, k)
+                    if probability is None:
+                        continue
+                    probability = round(probability, 4)
+                    links = []
+                else:
+                    if not cell or not links:
+                        continue
+                    probability = round((cell[0] + 1) / (cell[1] + 2), 4)
                 if probability < packet["threshold"]:
                     continue
                 kind = "Discovery"
@@ -301,6 +335,7 @@ def analyze(plan, packet):
                     member=key,
                     target=k,
                     kind=kind,
+                    route=guard["mode"] if kind == "Discovery" else "conflict",
                     probability=probability,
                     prior_years=[
                         h["year"] for h in x["history"] if k in h["categories"]
@@ -376,10 +411,12 @@ def analyze(plan, packet):
             x["target"],
         )
     )
-    chosen = list(dict.fromkeys(x["member"] for x in queue))[: packet["budget"]]
+    chosen = adaptive.selection(queue, packet["budget"], packet.get("policy"))
     selected = [q for q in queue if q["member"] in chosen]
     return dict(
         reference=packet["source"],
+        guard=guard,
+        policy=packet.get("policy"),
         synthetic=packet["synthetic"],
         model=digest(model),
         validation=packet["validation"],

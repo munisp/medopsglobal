@@ -80,6 +80,8 @@ def prepare(folder, out):
         settings["budget"],
         settings["threshold"],
     )
+    if "policy" in settings:
+        packet["policy"] = settings["policy"]
     analyze(plan, packet)
     doc = dict(
         kind="population-intelligence",

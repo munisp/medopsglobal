@@ -161,6 +161,15 @@
             )
             .join(""),
       ) +
+      (d.guard
+        ? "<h3>Prediction monitoring</h3><p>Route · " +
+          esc(d.guard.mode) +
+          " · Supporting signals per member " +
+          esc(String(d.guard.evidence_per_member)) +
+          " · Ratio to reference " +
+          esc(String(d.guard.density_ratio ?? "unavailable")) +
+          "</p>"
+        : "") +
       "<h3>Directed review</h3><p>" +
       d.queue.length +
       " of " +
@@ -200,7 +209,9 @@
             ? "Earlier records in " + v.prior_years.join(", ")
             : "No supplied historical match") +
           " · " +
-          v.links.map((l) => l.node + " ×" + l.lift).join(" · "),
+          (v.route === "claims"
+            ? "Claims-only estimate. Verify in the chart."
+            : v.links.map((l) => l.node + " ×" + l.lift).join(" · ")),
         tools,
         r?.state || "",
       ) +

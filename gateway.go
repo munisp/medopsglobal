@@ -8,12 +8,29 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"sync"
 	"time"
 )
+
+// Reuse the proxy's response copy buffers across bursts.
+type responseBuffers struct{ sync.Pool }
+
+func (b *responseBuffers) Get() []byte {
+	if v := b.Pool.Get(); v != nil {
+		return v.([]byte)
+	}
+	return make([]byte, 32*1024)
+}
+
+func (b *responseBuffers) Put(v []byte) { b.Pool.Put(v) }
 
 func main() {
 	u, _ := url.Parse("http://127.0.0.1:8099")
 	proxy := httputil.NewSingleHostReverseProxy(u)
+	// Keep analytics bursts from opening thousands of simultaneous backend sockets.
+	analytics := httputil.NewSingleHostReverseProxy(u)
+	analytics.BufferPool = &responseBuffers{}
+	analytics.Transport = &http.Transport{MaxConnsPerHost: 96, MaxIdleConnsPerHost: 96, IdleConnTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second}
 	addr := os.Getenv("LISTEN")
 	if addr == "" {
 		addr = "127.0.0.1:8111"
@@ -31,6 +48,10 @@ func main() {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 3000000)
+		if r.URL.Path == "/command" {
+			analytics.ServeHTTP(w, r)
+			return
+		}
 		proxy.ServeHTTP(w, r)
 	})
 	s := http.Server{Addr: addr, Handler: handler, ReadTimeout: 15 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}

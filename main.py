@@ -3,7 +3,7 @@ from pathlib import Path
 from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import pop_review
+import pop_review, command_center
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -62,6 +62,7 @@ with db() as q:
     integrations.init(q)
     stream.init(q)
     experience.init(q)
+    command_center.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
@@ -526,6 +527,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=()):
                 (event["id"], tenant, n, json.dumps(event)),
             )
             integrations.stage(q, tenant, event["id"], n)
+            command_center.enqueue(q, tenant, n)
         return s, n
 
 
@@ -959,6 +961,16 @@ def products_for(tenant):
     return billing.PRODUCTS
 
 
+command_center.install(
+    app,
+    db,
+    lambda: identity(),
+    change,
+    products_for,
+    lambda: today(),
+    lambda: bool(issuer),
+)
+
 experience.install(
     app,
     db,
@@ -1021,7 +1033,11 @@ def mobile_tasks():
 if __name__ == "__main__":
     import sys, threading
 
-    if "sweep" in sys.argv:
+    if "analytics" in sys.argv:
+        while True:
+            command_center.drain(db, change, products_for, today(), bool(issuer))
+            time.sleep(1)
+    elif "sweep" in sys.argv:
         sweep()
         integrations.beat(db, "cron")
         if integrations.targets() and os.getenv("OUTBOX_MODE") != "dedicated":

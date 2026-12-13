@@ -4,6 +4,7 @@
       "Overview",
       "Insights",
       "Advisor",
+      "Command",
       "Alerts",
       "Claims",
       "Recover",
@@ -50,6 +51,7 @@
     Reliability: "M2 12h5l3-8 4 16 3-8h5",
     Connections:
       "M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3",
+    Command:"M3 4h18v13H3zM7 13l3-4 3 2 4-5M12 17v4M8 21h8",
     Advisor: "M3 20h18M5 16l5-7 4 3 6-9M5 5h1m12 12h1",
     Alerts: "M5 17h14l-2-4V9a5 5 0 0 0-10 0v4zM10 20h4",
     Insights: "M3 20h18M4 16l5-6 4 3 7-9m-6 0h6v6",
@@ -93,6 +95,7 @@
     Operations: "Operations overview",
   };
   const labels = {
+    Command:"Command center",
     Recover: "Recovery",
     Audit: "Payment audit",
     Prevent: "Prevention",
