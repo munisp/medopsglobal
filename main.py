@@ -2,7 +2,7 @@ import os, sqlite3, json, uuid, time, subprocess, datetime as dt
 from pathlib import Path
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import certification, chart_intelligence, population, outreach
+import iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
 import exchange, edi_inbox
@@ -193,7 +193,10 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                     agents.schedule(q, tenant, s, today())
                     return s, n
             else:
-                if action in chart_intelligence.ACTIONS:
+                if action in iq_bridge.ACTIONS:
+                    iq_bridge.apply(s, action, p, actor, bool(issuer), today(), tenant)
+                    p = dict(id=action)
+                elif action in chart_intelligence.ACTIONS:
                     chart_intelligence.apply(s, action, p, actor, bool(issuer), today())
                     p = dict(id=action)
                 elif action in population.ACTIONS:
@@ -487,7 +490,10 @@ def api():
                 abort(403)
             if (
                 data["action"]
-                in chart_intelligence.ACTIONS | population.ACTIONS | outreach.ACTIONS
+                in iq_bridge.ACTIONS
+                | chart_intelligence.ACTIONS
+                | population.ACTIONS
+                | outreach.ACTIONS
                 or data["action"] in d.admin
                 or data["action"] in suite.ADMIN
                 or data["action"] in autonomy.ACTIONS
@@ -593,6 +599,9 @@ def api():
         view = display(s, tenant)
         if "admin" in roles:
             view["suite"]["certification"] = certification.status(s, tenant)
+            view["suite"]["iq"] = iq_bridge.dashboard(
+                s, tenant, today(), view["suite"]["certification"]
+            )
             view["suite"]["intelligence"] = chart_intelligence.summary(s)
             view["suite"]["populations"] = population.dashboard(s)
             view["suite"]["outreach"] = outreach.dashboard(s, today())

@@ -1,0 +1,66 @@
+# MedOps IQ operator guide
+
+IQ is a native MedOps workspace written from public [iQuartic product descriptions](https://iquartic.com/products/). The [capability map](INTELLIGENCE.md) describes the differences. This release shares case, tenant, revision and reviewer controls. There is no connection to iQuartic infrastructure or claim of vendor equivalence. The four product cards share one application and billing account. They do not provision separate subscription entitlements.
+
+## Launch order
+
+| Product | First buyer and workflow | Evidence to obtain |
+|---|---|---|
+| Revenue | PT, rehab, sports medicine or orthopedic practice. Reconcile remittances, exceptions and recoveries | Clearinghouse acceptance, scoped payer transaction tests, deposit reconciliation and a fresh [payer check](PAYER-ACCEPTANCE.md) |
+| Integrity | Same practice or its authorized auditor. Validate a sample of appeals against source charts | Terminology rights, independent extraction validation, audit findings and corrections |
+| Risk | MA plan. Review plan score variance and missing historical categories | Model parity by segment and vintage, licensed reference data, vocabulary rights, independent validation |
+| Quality | Plan or ACO. Review gaps and exclusions | Authorized specifications, applicable measure certification and reference data rights |
+
+Start with retrospective shadow work. Match posted collections back to deposits, adjudicate every disagreement and count unsupported recommendations as errors. Separate the operator, coder and independent audit roles. Suspend expansion for unresolved identity conflicts, duplicate postings or material audit discrepancies. Use the [outreach plan](OUTREACH.md) for pilot recruitment. No outreach is sent by these steps.
+
+## Cross-product review
+
+1. In a single authorized tenant, approve a versioned library, extract a chart against a claim and finish coding, verification and any pending audit. Keep full documents in the approved source system.
+2. Load and independently review a plan under Population. Use an explicit four-digit string `service_year` when the chart year differs from `period`. This release supports one service year per plan period. The original cohort must be retained by the customer.
+3. Select Link chart evidence. Verify the authorized identity crosswalk, service date, target mapping and actual source. Enter a member key, missing risk category or open quality measure, chart, supported span number starting at 1 and external review reference. The server checks the target, year, span, duplicate and existing member binding. A human must validate the initial identity and clinical mapping. Do not combine unrelated provider and plan tenants.
+4. In IQ an independent reviewer accepts or returns the evidence. Production acceptance requires current evidence for Integrity and the target product. A pending audit, changed chart or lapsed product evidence holds accepted links. Reviewers can return pending items even when evidence has expired. Follow-up suppression remains in force. Acceptance never recodes the claim, closes a measure, modifies the original RAF or sends a submission.
+
+## CMS scoring
+
+Obtain the 2026 midyear/final [CMS Python archive](https://www.cms.gov/medicare/payment/medicare-advantage-rates-statistics/risk-adjustment/2026-model-software-icd-10-mappings) through an approved channel. Keep it outside Git. The runner checks the outer SHA-256 before extracting the V28 T v3 package, runs its own transform with age edits enabled in a temporary directory and maps surrogate IDs back to cohort keys. Use protected temporary storage, restrict access and clean up retained inputs, logs and outputs under the customer's retention policy.
+
+Use Python 3.12 with pandas 2.3.3 and PyYAML 6.0.3 on a separate approved scoring host. Supply the exact original Medicare Advantage cohort JSON with period "2026". For every pseudonymous key provide the following input shape using validated demographics, enrollment segment and eligible source diagnoses. This example is synthetic.
+
+```json
+{"M1":{"dob":"1950-01-01","sex":1,"orec":0,"ltimcaid":0,"nemcaid":0,"segment":"COMMUNITY_NA","diagnoses":["E119"]}}
+```
+
+Use CMS field definitions in the package readme. Supply uppercase undotted codes. The adapter requires at least one diagnosis per person. Never fabricate a code to pass the check. Eligibility, code validity, enrollment classification, acceptable data sources, normalization and final payment remain external. This adapter covers the nine V28 output columns for this release only. It does not run ESRD, RxHCC or other vintages.
+
+```sh
+python cms_v28.py cms.zip cohort.json people.json > scores.json
+python -c 'import cms_v28,json; print(cms_v28.digest(json.load(open("scores.json"))))'
+CMS_ARCHIVE=/protected/cms.zip python -m unittest test_iq_bridge.IQ.test_cms_release
+```
+
+Run tests in the MedOps test environment with scoring dependencies installed. In live mode have the independent authority verify the release, inputs, cohort, chosen segment and output. Sign a JSON object containing `tenant`, `kind` equal to `CMS-HCC-2026-T` and `digest` from the command above. Add the envelope described below under the top-level `attestation` key in scores.json. Import through Population → Compare CMS scores. A different reviewer compares the original digest, reviews each delta (calculated minus supplied in units of 0.0001 RAF) and returns or reconciles. A reconciliation records review and does not assert equality. Preserve the underlying validation record. Test alternative demographic, hierarchy, interaction and enrollment fixtures against independent expected outputs before relying on results.
+
+## Approval evidence
+
+Set Helm `iqAuthority` to a ConfigMap containing `publicKey`, the Base64 raw Ed25519 verification key. Pin the deployment image by digest. The signing key stays with the independent approval service. Create a protected evidence directory containing scope.json and one distinct PDF named for each check in `SHARED` and the product's `PRODUCTS` entry in iq_bridge.py. Use the exact image, tenant and scope. Record dates as ISO calendar dates. Example structure only follows.
+
+```json
+{"tenant":"example","image":"registry/medops@sha256:<digest>","product":"Integrity","scope":"Approved customer and version references","issued":"2026-12-01","expires":"2026-12-31","approved":true}
+```
+
+Run `python iq_evidence.py /protected/evidence > manifest.json`. The custodian must inspect the source documents, applicability and approval before signing the exact file bytes. Encode the signed bytes and detached signature separately as standard Base64 in a JSON envelope with keys `payload` and `signature`. Upload in IQ → Check product evidence. The system checks signatures, coverage, distinct hashes, tenant, image and expiry. The maximum validity is 90 days and replacements must have a later issue date. Rotate the trust key to invalidate compromised approvals. Scope is descriptive and requires human review. The checklist cannot independently verify the substance of PDF files or confer licensing, certification or permission to transmit. Existing EDI and autonomy controls still govern dispatch.
+
+## Offline clinical validation
+
+Use authorized, independently adjudicated records in a protected environment. Supply an array of objects with stable pseudonymous patient ID, distinct annotator and reviewer identifiers, a group such as specialty or OCR modality, a preassigned patient-level split and exhaustive positive diagnosis spans. Page numbering begins at 1, offsets begin at 0 within each page and use Unicode characters. Separate pages with form feeds. Include missed phrases in the gold labels. Example of one record follows.
+
+```json
+{"patient":"T1","body":"example finding","split":"test","group":"PT","annotator":"A","reviewer":"B","affirmed":[{"page":1,"offset":0,"length":15,"code":"DEMO-A"}]}
+```
+
+```sh
+python iq_validation.py adjudicated.json library.json > baseline.json
+python iq_validation.py new-test-only.json library.json baseline.json > monitoring.json
+```
+
+The first command trains a logistic classifier using context words, word pairs and chart features. Include both positive and negative candidates in train and independent test patients. The second reuses the model and reports group-level metric changes. Inspect extraction recall, precision, end-to-end recall, missed findings and candidate Brier score. Empty denominators are null. Keep model files and hashed features protected. No weights or patient data go to an external AI provider. This research baseline does not change production decisions. It requires clinically representative validation, review of subgroup errors, controlled model promotion and ongoing monitoring before operational use. An advanced clinical language model, independent datasets, national benchmarks and certified HEDIS calculations are outside this release.

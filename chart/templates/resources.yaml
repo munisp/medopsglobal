@@ -54,6 +54,12 @@ spec:
             - secretRef: {name: {{ $.Values.ediSecret | quote }}}
             {{- end }}
           env:
+            - {name: IMAGE, value: {{ $.Values.image | quote }}}
+            {{- if and $.Values.iqAuthority (eq $role "api") }}
+            - name: MEDOPS_IQ_AUTHORITY
+              valueFrom:
+                configMapKeyRef: {name: {{ $.Values.iqAuthority | quote }}, key: publicKey}
+            {{- end }}
             {{- if and $.Values.sloAuthority (has $role (list "api" "worker")) }}
             - name: MEDOPS_SLO_AUTHORITY
               valueFrom:
@@ -63,7 +69,6 @@ spec:
             - {name: MEDOPS_SLO_FILE, value: /etc/medops/slo/report.json}
             {{- end }}
             {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
-            - {name: IMAGE, value: {{ $.Values.image | quote }}}
             {{- if $.Values.ediAuthority }}
             - name: EDI_AUTHORITY
               valueFrom:

@@ -1,5 +1,7 @@
 # MedOps Global
 
+[IQ product launch, CMS scoring and validation](docs/IQ.md)
+
 [Chart intelligence and product comparison](docs/INTELLIGENCE.md) · [Payer certification](docs/PAYER-ACCEPTANCE.md) · [90-day outreach](docs/OUTREACH.md)
 
 [Specialty review, practice onboarding and six synthetic examples](docs/SPECIALTIES.md)

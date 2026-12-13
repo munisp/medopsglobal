@@ -2,6 +2,7 @@
 
 from collections import defaultdict, Counter
 import json, re
+from cms_v28 import digest
 from common import text, date, find, require, uid
 from specialties import number, exact
 
@@ -19,7 +20,13 @@ def apply(s, op, p, actor, live, t):
     plans = s.setdefault("populations", [])
     if op == "plan_load":
         d = json.loads(text(p, "packet", 600000))
-        exact(d, "plan period segment benchmark benchmark_source versions members")
+        extra = ""
+        if "service_year" in d:
+            require(re.fullmatch(r"[0-9]{4}", d["service_year"]))
+            extra = " service_year"
+        exact(
+            d, "plan period segment benchmark benchmark_source versions members" + extra
+        )
         for k in ("plan", "period", "benchmark_source", "versions"):
             token(d[k])
         require(d["segment"] in SEGMENTS)
@@ -59,7 +66,16 @@ def apply(s, op, p, actor, live, t):
             for name, result in m["measures"].items():
                 token(name)
                 require(result in ("Gap", "Met", "Excluded"))
-        plans.append(dict(d, id=uid(), author=actor, loaded=str(t), follow=[]))
+        plans.append(
+            dict(
+                d,
+                fingerprint=digest(d),
+                id=uid(),
+                author=actor,
+                loaded=str(t),
+                follow=[],
+            )
+        )
         return
     plan = find(plans, p)
     if op == "plan_review":
@@ -296,5 +312,10 @@ def dashboard(s):
                 result["kpi"][m["state"]] -= 1
                 m["state"] = "Do not contact"
                 result["kpi"][m["state"]] += 1
+        result.update(
+            service_year=plan.get("service_year", plan["period"]),
+            runs=plan.get("runs", []),
+            fingerprint=plan.get("fingerprint"),
+        )
         results.append(result)
     return results

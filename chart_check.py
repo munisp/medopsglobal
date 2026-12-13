@@ -60,7 +60,9 @@ for field in (
         subprocess.run(edition + ["--set", field + "="], capture_output=True).returncode
         != 0
     )
-rendered = subprocess.check_output(edition + ["--set", "ediCatalogClaim=edi-codes"])
+rendered = subprocess.check_output(
+    edition + ["--set", "ediCatalogClaim=edi-codes,iqAuthority=iq-public"]
+)
 seen = set()
 for obj in yaml.safe_load_all(rendered):
     if not obj or obj["kind"] != "Deployment":
@@ -70,6 +72,7 @@ for obj in yaml.safe_load_all(rendered):
     seen.add(role)
     container0 = obj["spec"]["template"]["spec"]["containers"][0]
     names = {x["name"] for x in container0["env"]}
+    assert ("MEDOPS_IQ_AUTHORITY" in names) == (role == "api")
     assert ("MEDOPS_SLO_AUTHORITY" in names) == (role in ("worker", "api"))
     assert ("MEDOPS_SLO_FILE" in names) == (role == "worker")
     pod = obj["spec"]["template"]["spec"]
