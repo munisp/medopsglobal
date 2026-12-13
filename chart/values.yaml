@@ -1,0 +1,15 @@
+image: "registry.example.invalid/medops-global:v0.3.0"
+runtimeSecret: medops-global-runtime
+hostname: medops-global.example.invalid
+tlsSecret: medops-global-tls
+ingressClass: apisix
+minReplicas: 2
+maxReplicas: 8
+dapr: false
+scheduler: temporal
+outbox: false
+consumer: false
+apisixRoute: false
+daprKafkaSecret: medops-global-kafka
+fluvioConfigSecret: ""
+production: false

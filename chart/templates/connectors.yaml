@@ -1,0 +1,51 @@
+{{ if .Values.apisixRoute }}
+apiVersion: apisix.apache.org/v2
+kind: ApisixTls
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  ingressClassName: {{ .Values.ingressClass }}
+  hosts: [{{ .Values.hostname | quote }}]
+  secret: {name: {{ .Values.tlsSecret }}, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: {{ .Chart.Name }}}
+spec:
+  ingressClassName: {{ .Values.ingressClass }}
+  http:
+    - name: workspace
+      match:
+        hosts: [{{ .Values.hostname | quote }}]
+        paths: ["/*"]
+      backends:
+        - serviceName: {{ .Chart.Name }}
+          servicePort: 80
+      plugins:
+        - name: request-id
+          enable: true
+          config: {include_in_response: true}
+        - name: redirect
+          enable: true
+          config: {http_to_https: true}
+{{ end }}
+{{ if .Values.dapr }}
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata: {name: bus}
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - name: brokers
+      secretKeyRef: {name: {{ .Values.daprKafkaSecret }}, key: brokers}
+    - {name: consumerGroup, value: {{ .Chart.Name }}-outbox}
+    - {name: disableTls, value: "false"}
+    - {name: authType, value: "password"}
+    - name: saslUsername
+      secretKeyRef: {name: {{ .Values.daprKafkaSecret }}, key: username}
+    - name: saslPassword
+      secretKeyRef: {name: {{ .Values.daprKafkaSecret }}, key: password}
+    - {name: saslMechanism, value: "SHA-512"}
+scopes: [{{ .Chart.Name }}-outbox]
+{{ end }}

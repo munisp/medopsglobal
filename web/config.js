@@ -1,0 +1,11 @@
+const cfg={brand:'MedOps Global',accent:'#006961',glow:'#60debf',label:'REVENUE CYCLE   /   RECOVERY',title:'Claims worklist',sub:'Review denials, verify supporting evidence and reconcile payments.',list:'Priority queue',report:'Appeal draft',top:['new','fhir'],forms:{fhir:['Import FHIR EOB','resource|Synthetic EOB JSON only|long','amount|Analyst-verified disputed USD','due|Verified filing cutoff|date','reason|Reason|Authorization/Eligibility/Documentation/Underpayment','owner|Assigned analyst'],triage:['Suggest reason','note|De-identified denial message|long'],confirm:['Confirm reason','reason|Reviewed classification|Authorization/Eligibility/Documentation/Underpayment'], 
+new:['+ Add claim','name|Claim reference','payer|Payer','amount|Disputed USD','due|Filing deadline|date','reason|Reason|Authorization/Eligibility/Documentation/Underpayment','owner|Assigned analyst'],
+prepare:['Prepare appeal','proof|Evidence and references|long'],approve:['Approve draft','check|Review|Verified/'],file:['Record filing','confirmation|Payer confirmation'],payment:['Post recovery','amount|USD received','ref|Unique receipt'],note:['Reassign or update','note|Reason','owner|Analyst','due|Verified deadline|date'],close:['Close case','reason|Closure reason']}}
+
+cfg.top.push('connector');cfg.forms.connector=['Fetch EOB','source|FHIR ExplanationOfBenefit ID','amount|Verified disputed USD','due|Filing deadline|date','reason|Reason|Authorization/Eligibility/Documentation/Underpayment','owner|Assigned analyst']
+cfg.top.push('remit');cfg.forms.remit=['Review 835','edi|X12 835 with * and ~ delimiters. No automatic posting.|long']
+cfg.forms.allocate=['Post reviewed 835 line','trace|Trace from original payment','check|Payer, bank deposit, USD and claim allocation checked|Verified/']
+cfg.forms.reverse=['Reverse recovery','ref|Exact receipt from claim history','reason|Reversal reason and evidence']
+for(const [op,label] of [['dispatch','Queue approved appeal'],['inquiry','Request eligibility check']]) cfg.forms[op]=[label,'reference|Approved partner record reference','check|Release this claim to the configured partner|Authorized/']
+cfg.forms.cancel=['Cancel unsent request']
+cfg.forms.recheck=['Resume receipt lookup without resending']

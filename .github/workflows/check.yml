@@ -1,0 +1,25 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: pip install -r requirements.txt -r optional.txt
+      - run: make build test lake
+      - run: docker build -t medops-global:ci .
+      - uses: azure/setup-helm@v4
+        with: {version: v3.17.3}
+      - run: pip install kubernetes-validate PyYAML playwright
+      - run: python chart_check.py && python broker_check.py
+      - run: python -m playwright install --with-deps chromium && python browser_check.py
+      - run: for f in deploy/*.sh; do bash -n "$f"; done
+      - run: if python commission.py /nonexistent; then exit 1; else test "$?" = 2; fi

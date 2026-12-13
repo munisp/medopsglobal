@@ -1,0 +1,49 @@
+import yaml, subprocess, kubernetes_validate as k
+
+for scheduler in ["cron", "temporal"]:
+    for profile in ([], ["--set", "outbox=true"], ["-f", "deploy/staging.yaml"]):
+        result = subprocess.check_output(
+            [
+                "helm",
+                "template",
+                "medops-global",
+                "chart",
+                "--set",
+                "scheduler=" + scheduler,
+                *profile,
+            ]
+        )
+        objects = [o for o in yaml.safe_load_all(result) if o]
+        for o in objects:
+            if o["kind"] not in ("Component", "ApisixTls", "ApisixRoute"):
+                k.validate(o, "1.32.0", strict=True)
+        if "-f" in profile:
+            assert {"ApisixRoute", "ApisixTls", "Component"} <= {
+                o["kind"] for o in objects
+            }
+            roles = {
+                o["metadata"]["labels"]["role"]: o["spec"]["template"]["metadata"][
+                    "annotations"
+                ]["dapr.io/enabled"]
+                for o in objects
+                if o["kind"] == "Deployment"
+            }
+            assert set(roles) == {"outbox", "api", "consumer"} | (
+                {"worker"} if scheduler == "temporal" else set()
+            )
+            assert [r for r in roles if roles[r] == "true"] == ["outbox"]
+        print("PASS", scheduler, profile)
+args = [
+    "helm",
+    "template",
+    "medops-global",
+    "chart",
+    "-f",
+    "deploy/production.yaml",
+    "--set-string",
+    "hostname=app.example.org,image=registry.example.org/medops@sha256:" + "a" * 64,
+]
+subprocess.run(args, stdout=subprocess.DEVNULL, check=True)
+for bad in ("consumer=false", "dapr=false", "scheduler=cron", "apisixRoute=false"):
+    assert subprocess.run(args + ["--set", bad], capture_output=True).returncode != 0
+print("PASS production profile")

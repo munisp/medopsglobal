@@ -1,0 +1,28 @@
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: medops-global}
+spec:
+  http:
+    - name: medops-global
+      match:
+        hosts: [medops-global.example.invalid]
+        paths: ["/*"]
+      backends:
+        - serviceName: medops-global
+          servicePort: 80
+      plugins:
+        - name: limit-count
+          enable: true
+          config: {count: 120, time_window: 60, rejected_code: 429, key: remote_addr, policy: local}
+---
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata: {name: bus}
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - {name: brokers, value: "kafka:9092"}
+    - {name: authType, value: "none"}
+    - {name: disableTls, value: "true"}
+scopes: [medops-global]

@@ -1,0 +1,6 @@
+# Requires APISIX v2 CRDs, Dapr operator/injector, runtime and Kafka secrets.
+outbox: true
+dapr: true
+apisixRoute: true
+scheduler: temporal
+consumer: true

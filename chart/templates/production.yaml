@@ -1,0 +1,5 @@
+{{- if .Values.production }}
+{{- if not (and .Values.consumer .Values.outbox .Values.dapr .Values.apisixRoute .Values.fluvioConfigSecret (eq .Values.scheduler "temporal") (regexMatch "@sha256:[0-9a-f]{64}$" .Values.image) (not (contains ".invalid" (cat .Values.hostname .Values.image)))) }}
+{{- fail "Supply the full MedOps profile, real hostname and immutable image" }}
+{{- end }}
+{{- end }}

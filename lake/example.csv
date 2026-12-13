@@ -1,0 +1,4 @@
+region,lat,lon,hub_lat,hub_lon,volume
+Baltimore,39.29,-76.61,39.30,-76.62,70
+Baltimore,39.67,-76.51,39.30,-76.62,50
+Washington,38.92,-77.05,38.90,-77.01,40

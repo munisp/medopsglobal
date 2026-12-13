@@ -1,0 +1,48 @@
+# Supply these via the deployment's secret manager. No real values in Git.
+PUBLIC_URL=
+DATABASE_URL=
+OIDC_ISSUER=
+OIDC_SECRET=
+COOKIE_KEY=
+STRIPE_KEY=
+STRIPE_WEBHOOK=
+BILLING_MODE=test
+ENABLE_LIVE_BILLING=no
+TEMPORAL=
+TEMPORAL_NAMESPACE=default
+TEMPORAL_TLS=1
+TEMPORAL_API_KEY=
+MODEL_URL=
+MODEL_NAME=
+OPS_WEBHOOK=
+OPS_SIGNING_KEY=
+KAFKA=
+KAFKA_OPTIONS={}
+REDIS_URL=
+OPENSEARCH=
+SEARCH_AUTH=
+PRICE_PRACTICE=
+PRICE_GROUP=
+PRICE_ENTERPRISE=
+FHIR_URL=
+FHIR_TOKEN=
+FHIR_TENANT=
+MODEL_PROTOCOL=ollama
+MODEL_KEY=
+AUTOMATION_TENANT=
+KAFKA_GROUP=medops-global-activity-v1
+TB_ADDRESSES=
+TB_CLUSTER_ID=
+TB_LEDGER=
+TB_CREATE_ACCOUNTS=no
+TB_BACKFILL=no
+FLUVIO=
+# Single practice. Use only with a contracted implementation of the partner interface.
+PAYER_ENABLED=no
+PAYER_URL=
+PAYER_TOKEN=
+PAYER_TENANT=
+# Use external when the web application cannot run the native ledger SDK.
+TB_WORKER=local
+# Configure LEDGER_DATABASE_URL and TB_* connection variables on the ledger host only in external mode.
+# FHIR_CHECK_EOB is an authorized synthetic record ID on the protected acceptance runner.

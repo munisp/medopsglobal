@@ -1,0 +1,9 @@
+*.db*
+.venv/
+__pycache__/
+warehouse/
+engine
+gateway
+.env*
+*.pem
+.DS_Store

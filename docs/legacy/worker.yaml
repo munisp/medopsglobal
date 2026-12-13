@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: medops-global-worker}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: medops-global-worker}
+  template:
+    metadata:
+      labels: {app: medops-global-worker}
+    spec:
+      containers:
+      - name: temporal
+        image: medops-global:pilot
+        command: ["python","worker.py"]
+        envFrom: [{secretRef: {name: medops-global-runtime}}]

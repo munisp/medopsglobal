@@ -1,0 +1,36 @@
+name: Release image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24"}
+      - uses: azure/setup-helm@v4
+        with: {version: v3.17.3}
+      - run: pip install -r requirements.txt -r optional.txt
+      - run: make build test lake && python broker_check.py && helm lint chart
+      - name: Set image path
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}
+          sbom: true
+          provenance: true
+      - run: echo "Released digest ${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"

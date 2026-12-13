@@ -1,0 +1,18 @@
+name: MedOps isolated ledger acceptance
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    environment: ledger-acceptance
+    runs-on: [self-hosted, linux, medops-ledger-test]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt tigerbeetle==0.18.1
+      - run: |
+          source .venv/bin/activate
+          tigerbeetle version | grep -F '0.18.1'
+          deploy/ledger-check.sh

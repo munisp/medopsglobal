@@ -1,0 +1,453 @@
+import os, sqlite3, json, uuid, time, subprocess, datetime as dt
+from pathlib import Path
+from contextlib import contextmanager
+from flask import Flask, request, jsonify, send_from_directory, abort
+import domain as d
+import ops, integrations, stream, payer
+import access, billing, agents, specialist, requests
+
+app = Flask(__name__, static_folder=None)
+app.config["MAX_CONTENT_LENGTH"] = 3000000
+dsn = os.getenv("DATABASE_URL")
+issuer = os.getenv("OIDC_ISSUER")
+if issuer:
+    import jwt
+
+    jwks = jwt.PyJWKClient(issuer + "/protocol/openid-connect/certs")
+if os.getenv("MODE", "demo") != "demo" and not (issuer and dsn):
+    raise RuntimeError("Set OIDC_ISSUER and DATABASE_URL")
+
+
+@contextmanager
+def db():
+    if dsn:
+        import psycopg
+
+        c = psycopg.connect(dsn)
+    else:
+        c = sqlite3.connect(os.getenv("DB", "local.db"), timeout=10)
+        c.execute("BEGIN IMMEDIATE")
+    try:
+        yield lambda q, p=(): c.execute(q.replace("?", "%s") if dsn else q, p)
+        c.commit()
+    except:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+
+with db() as q:
+    if dsn:
+        q("SELECT pg_advisory_xact_lock(487701)")
+    access.init(q)
+    ops.init(q)
+    billing.init(q)
+    agents.init(q)
+    q(
+        "CREATE TABLE IF NOT EXISTS spaces (tenant TEXT PRIMARY KEY, rev INTEGER, body TEXT)"
+    )
+    q(
+        "CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, tenant TEXT, rev INTEGER, body TEXT, sent INTEGER DEFAULT 0)"
+    )
+    integrations.init(q)
+    stream.init(q)
+
+
+@app.before_request
+def local_demo():
+    if not issuer and (
+        request.host.split(":")[0] not in ("localhost", "127.0.0.1")
+        or request.headers.get("Sec-Fetch-Site") == "cross-site"
+    ):
+        abort(403)
+
+
+def identity():
+    if not issuer:
+        return "sandbox", "operator", ["admin"]
+    try:
+        token = access.token(db)
+        claims = jwt.decode(
+            token,
+            jwks.get_signing_key_from_jwt(token).key,
+            algorithms=["RS256"],
+            audience=d.slug,
+            issuer=issuer,
+            options={"require": ["exp", "sub", "tenant"]},
+        )
+        roles = claims["resource_access"][d.slug]["roles"]
+        if (
+            not isinstance(claims["tenant"], str)
+            or not claims["tenant"]
+            or not set(roles) & {"admin", "operator", "reader"}
+        ):
+            abort(403)
+        return claims["tenant"], claims["sub"], roles
+    except Exception:
+        abort(401)
+
+
+access.install(app, db, issuer)
+ops.install(app, identity, db)
+billing.install(app, db, identity, dsn)
+agents.install(app, db, identity)
+if os.getenv("MODE") == "deployed" and (
+    not os.getenv("STRIPE_KEY")
+    or not os.getenv("PUBLIC_URL", "").startswith("https://")
+):
+    raise RuntimeError("Deployed mode requires billing and public HTTPS origin")
+if os.getenv("MODE") == "deployed" or os.getenv("BILLING_MODE") == "live":
+    import preflight
+
+    errors = preflight.inspect(os.environ, billing.PLANS)
+    if errors:
+        raise RuntimeError(", ".join(errors))
+if os.getenv("STRIPE_KEY"):
+    live = os.getenv("BILLING_MODE") == "live"
+    if (
+        not issuer
+        or not os.getenv("STRIPE_WEBHOOK")
+        or not os.environ["STRIPE_KEY"].startswith("sk_live_" if live else "sk_test_")
+    ):
+        raise RuntimeError(
+            "Use authenticated deployment with matching processor environment"
+        )
+    for plan in billing.PLANS:
+        billing.price(plan)
+
+
+@app.get("/ready")
+def ready():
+    with db() as q:
+        q("SELECT 1")
+    return {"ok": True}
+
+
+def today():
+    return dt.datetime.now(dt.timezone.utc).date()
+
+
+def change(tenant, actor, action=None, p=None, rev=None, key=None):
+    with db() as q:
+        q(
+            "INSERT INTO spaces VALUES (?,0,?) ON CONFLICT DO NOTHING",
+            (tenant, json.dumps(d.seed(today()) if not issuer else d.blank())),
+        )
+        n, raw = q(
+            "SELECT rev,body FROM spaces WHERE tenant=?"
+            + (" FOR UPDATE" if dsn else ""),
+            (tenant,),
+        ).fetchone()
+        s = json.loads(raw)
+        if action:
+            if key and key in s.get("keys", []):
+                return s, n
+            if rev is not None and rev != n:
+                raise ValueError("Another update arrived. Refresh and retry.")
+            if action == "tick":
+                reconciled = billing.reconcile(q, s, tenant, today())
+                if not d.tick(s, today()) and not reconciled:
+                    agents.schedule(q, tenant, s, today())
+                    return s, n
+            else:
+                if action == "connector":
+                    specialist.merge(s, p, p["_external"], today())
+                else:
+                    if (
+                        issuer
+                        and d.slug == "carebridge-africa"
+                        and action in ("settle", "refund")
+                    ):
+                        abort(403)
+                    if (
+                        issuer
+                        and d.slug == "carebridge-africa"
+                        and action in ("request", "confirm", "complete")
+                        and not billing.valid(q, tenant, p["id"])
+                    ):
+                        abort(app.response_class("Payment required", status=402))
+                    if issuer and action in ["approve", "review", "sign"]:
+                        row = next(
+                            (r for r in s["items"] if r["id"] == p.get("id")), {}
+                        )
+                        if actor in row.get("authors", []):
+                            abort(403)
+                    if action in ("payment", "allocate", "reverse"):
+                        row = (
+                            next(x for x in s["items"] if x["id"] == p["id"])
+                            if any(x["id"] == p.get("id") for x in s["items"])
+                            else None
+                        )
+                        if not row:
+                            raise ValueError("Unknown claim")
+                        before = row["paid"]
+                        if (
+                            action == "allocate"
+                            and issuer
+                            and actor == s.get("importer")
+                        ):
+                            abort(403)
+                        if (
+                            action == "reverse"
+                            and issuer
+                            and actor
+                            in [
+                                x.get("actor")
+                                for x in row.get("postings", [])
+                                if x["ref"] == p.get("ref", "").strip()
+                            ]
+                        ):
+                            abort(403)
+                    if action in (
+                        "dispatch",
+                        "inquiry",
+                        "cancel",
+                        "recheck",
+                        "payer_start",
+                        "payer_result",
+                    ):
+                        from common import find
+
+                        row = find(s["items"], p)
+                        if action in ("dispatch", "inquiry"):
+                            if not payer.configured(tenant):
+                                raise ValueError("Connect an approved partner first")
+                            payer.queue(row, action, p, today(), actor)
+                        else:
+                            if action in ("cancel", "recheck"):
+                                p = dict(
+                                    p,
+                                    action=action,
+                                    request=(
+                                        row["requests"][-1]["id"]
+                                        if row.get("requests")
+                                        else ""
+                                    ),
+                                )
+                            payer.update(row, p, dt.datetime.now(dt.timezone.utc))
+                    else:
+                        d.apply(s, action, p, today())
+                    if action == "remit":
+                        s["importer"] = actor
+                    if action in ("payment", "allocate", "reverse"):
+                        delta = row["paid"] - before
+                        entry = uuid.uuid4().hex
+                        sides = ["RecoveryClearing", "ClaimReceivables"]
+                        if delta < 0:
+                            sides.reverse()
+                            item = next(
+                                x
+                                for x in row["postings"]
+                                if x["ref"] == p["ref"].strip()
+                            )
+                            item.update(reversed_by=actor, reversal=entry)
+                        else:
+                            row["postings"][-1].update(actor=actor, journal=entry)
+                        q(
+                            "INSERT INTO journals VALUES(?,?,?,?,?)",
+                            (entry, tenant, *sides, abs(delta)),
+                        )
+                        integrations.stage(q, tenant, entry, 0, True)
+                    if action in ["prepare", "evidence"]:
+                        row = next(r for r in s["items"] if r["id"] == p["id"])
+                        if actor not in row.setdefault("authors", []):
+                            row["authors"].append(actor)
+            agents.schedule(q, tenant, s, today())
+            n += 1
+            event = dict(
+                id=uuid.uuid4().hex,
+                at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                action=action,
+                actor=actor,
+                ref=(
+                    s["items"][-1]["id"]
+                    if action in ("new", "fhir", "connector")
+                    else p.get("id", "") if p else ""
+                ),
+                rev=n,
+            )
+            ops.notify(q, event)
+            s["history"] = ([event] + s.get("history", []))[:100]
+            s["keys"] = ([key] + s.get("keys", []))[:500]
+            q(
+                "UPDATE spaces SET rev=?,body=? WHERE tenant=?",
+                (n, json.dumps(s), tenant),
+            )
+            q(
+                "INSERT INTO events(id,tenant,rev,body) VALUES(?,?,?,?)",
+                (event["id"], tenant, n, json.dumps(event)),
+            )
+            integrations.stage(q, tenant, event["id"], n)
+        return s, n
+
+
+@app.route("/api", methods=["GET", "POST"])
+def api():
+    tenant, actor, roles = identity()
+    try:
+        args = []
+        if request.method == "POST":
+            if not issuer and (
+                request.host.split(":")[0] not in ("127.0.0.1", "localhost")
+                or request.headers.get("Sec-Fetch-Site") == "cross-site"
+            ):
+                abort(403)
+            if not request.is_json or not request.headers.get("Idempotency-Key"):
+                abort(400)
+            data = request.json
+            if (
+                not isinstance(data, dict)
+                or not isinstance(data.get("action"), str)
+                or not isinstance(data.get("fields"), dict)
+                or not all(isinstance(v, str) for v in data["fields"].values())
+            ):
+                abort(400)
+            if not set(roles) & {"operator", "admin"}:
+                abort(403)
+            if data["action"] in d.admin and "admin" not in roles:
+                abort(403)
+            if (
+                not isinstance(data["action"], str)
+                or not data["action"]
+                or data["action"] in ("tick", "payer_start", "payer_result")
+            ):
+                abort(400)
+            if (
+                os.getenv("REQUIRE_PAYMENT", "1" if issuer else "0") == "1"
+                and not billing.CARE
+            ):
+                with db() as q:
+                    if not billing.valid(q, tenant):
+                        abort(app.response_class("Payment required", status=402))
+            if data["action"] in ("dispatch", "inquiry") and not issuer:
+                abort(403)
+            if data["action"] == "connector":
+                if "admin" not in roles:
+                    abort(403)
+                if d.slug != "govwiniq" and os.getenv("FHIR_TENANT") != tenant:
+                    abort(403)
+                try:
+                    data["fields"]["_external"] = specialist.fetch(data["fields"])
+                except (requests.RequestException, KeyError):
+                    return {
+                        "error": "Connector unavailable or incomplete configuration"
+                    }, 503
+            args = [
+                data["action"],
+                data["fields"],
+                int(data["rev"]),
+                request.headers["Idempotency-Key"],
+            ]
+        s, n = change(tenant, actor, *args)
+        return jsonify(
+            **display(s, tenant), rev=n, history=s.get("history", []), demo=not issuer
+        )
+    except (
+        KeyError,
+        IndexError,
+        TypeError,
+        ValueError,
+        OverflowError,
+        AttributeError,
+    ) as e:
+        return (
+            jsonify(error=str(e) if isinstance(e, ValueError) else "Invalid request"),
+            422,
+        )
+
+
+def display(s, tenant=None):
+    out = d.view(s, today(), bool(issuer and payer.configured(tenant)))
+    if billing.CARE:
+        for row in out["rows"]:
+            if issuer:
+                row["actions"] = [
+                    a for a in row["actions"] if a not in ("settle", "refund")
+                ]
+            member = next((r for r in s["items"] if r["id"] == row["id"]), None)
+            if member and member.get("booking") and member.get("slots"):
+                row["detail"] += "\nAvailable (verify before booking)\n" + "\n".join(
+                    member["slots"]
+                )
+    return out
+
+
+@app.get("/integration-status")
+def integration_status():
+    tenant, actor, roles = identity()
+    if "admin" not in roles:
+        abort(403)
+    cached = stream.cache_revision(tenant)
+    with db() as q:
+        return jsonify(
+            **integrations.status(q, tenant),
+            cached=cached,
+            activity=stream.activity(q, tenant),
+            can_retry=bool(issuer and "operations_reviewer" in roles),
+        )
+
+
+@app.post("/integration-retry")
+def integration_retry():
+    tenant, actor, roles = identity()
+    if not issuer or not {"admin", "operations_reviewer"} <= set(roles):
+        abort(403)
+    p = request.get_json()
+    if not isinstance(p, dict) or not all(
+        isinstance(p.get(k), str) and p[k].strip() and len(p[k]) <= 150
+        for k in ("destination", "source", "ticket")
+    ):
+        abort(400)
+    with db() as q:
+        if not integrations.retry(
+            q, tenant, p["destination"], p["source"], actor, p["ticket"]
+        ):
+            abort(409)
+    return {"queued": True}
+
+
+@app.get("/health")
+def health():
+    return {"name": d.slug, "ready": True}
+
+
+@app.get("/")
+@app.get("/<name>")
+def staticfile(name="index.html"):
+    return send_from_directory("web", name)
+
+
+def sweep():
+    with db() as q:
+        tenants = q("SELECT tenant FROM spaces").fetchall()
+    for (tenant,) in tenants:
+        change(tenant, "scheduler", "tick", {})
+    if issuer:
+        payer.work(db, change, True)
+    agents.work(db, 5)
+    ops.drain(db)
+
+
+if __name__ == "__main__":
+    import sys, threading
+
+    if "sweep" in sys.argv:
+        sweep()
+        integrations.beat(db, "cron")
+        if integrations.targets() and os.getenv("OUTBOX_MODE") != "dedicated":
+            from integrations import publish
+
+            publish()
+    else:
+
+        def loop():
+            while True:
+                time.sleep(30)
+                try:
+                    sweep()
+                except Exception:
+                    app.logger.exception("Sweep failed")
+
+        threading.Thread(target=loop, daemon=True).start()
+        app.run(host="127.0.0.1", port=int(os.getenv("PORT", "8111")), threaded=True)
