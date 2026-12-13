@@ -1,0 +1,54 @@
+{{- with .Values.populationJob }}
+{{- if .mode }}
+{{- if not (and (has .mode (list "reference" "prepare" "lake")) .inputClaim .outputClaim (ne .inputClaim .outputClaim) (regexMatch "^[a-z0-9][a-z0-9-]{0,23}[a-z0-9]$" .run)) }}{{ fail "Set a population mode, unique run and separate input/output volumes" }}{{ end }}
+{{- if and (ne .mode "lake") (or (not .settingsSecret) (not (regexMatch "@sha256:[0-9a-f]{64}$" $.Values.image))) }}{{ fail "A pinned image and scoped verification settings are required" }}{{ end }}
+{{- if or $.Values.pilot (and $.Values.production (eq .mode "lake")) }}{{ fail "Use an isolated environment for population qualification" }}{{ end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Chart.Name }}-pi-{{ .run }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 7200
+  template:
+    metadata:
+      labels: {component: population-analysis}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: analysis
+          image: {{ $.Values.image | quote }}
+          command: ["python","-B","pop_pipeline.py"]
+          args: [{{ .mode | quote }},"/input",{{ printf "/output/%s" .run | quote }}]
+          {{- if ne .mode "lake" }}
+          envFrom:
+            - secretRef: {name: {{ .settingsSecret | quote }}}
+          {{- end }}
+          env:
+            - {name: IMAGE, value: {{ $.Values.image | quote }}}
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {cpu: "4", memory: 8Gi}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: input, mountPath: /input, readOnly: true}
+            - {name: output, mountPath: /output}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        - name: input
+          persistentVolumeClaim: {claimName: {{ .inputClaim | quote }}, readOnly: true}
+        - name: output
+          persistentVolumeClaim: {claimName: {{ .outputClaim | quote }}}
+        - name: temp
+          emptyDir: {sizeLimit: 1Gi}
+{{- end }}
+{{- end }}

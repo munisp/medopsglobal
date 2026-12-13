@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from common import require, text, find, date
 from cms_v28 import digest
+import pop_review
 import population, iq_bridge, iq_operations
 from plan_pipeline import compile_plan
 from specialties import exact
@@ -76,6 +77,18 @@ def scores(plan):
 def candidates(plan, area):
     run = scores(plan)
     computed = {r["member"]: r for r in run["results"]} if run else {}
+    if area == "Risk" and plan.get("pi"):
+        members = {m["key"]: m["provider"] for m in plan["members"]}
+        for q in plan["pi"]["result"]["queue"]:
+            ident = digest([plan["id"], area, q["member"], q["kind"], q["target"]])[:24]
+            yield dict(
+                id=ident,
+                member=q["member"],
+                provider=members[q["member"]],
+                kind=q["kind"],
+                target=q["target"],
+                signal=q,
+            )
     for m in plan["members"]:
         targets = []
         if area == "Quality":
@@ -100,6 +113,8 @@ def candidates(plan, area):
 
 
 def validate_release(s, plan, area, tenant, t):
+    if area == "Risk":
+        pop_review.check(s, plan, tenant, t, True)
     iq_operations.current(s, area, tenant, t)
     r = iq_bridge.verify(s["product_evidence"][area]["packet"], tenant, t)
     require(r.get("qualification"), "Product qualification required")
@@ -241,6 +256,8 @@ def summary(plan, area, links, t):
             variance_count=sum(bool(v["delta"]) for v in diffs.values()),
             net_delta=sum(v["delta"] for v in diffs.values()) if run else None,
         )
+        if plan.get("pi"):
+            details["analysis_digest"] = plan["pi"]["hash"]
         for task in tasks:
             if task["kind"] == "Variance":
                 task["comparison"] = diffs[task["member"]]
@@ -318,6 +335,16 @@ def dashboard(s, tenant, t, live):
                 issue = "Evidence or approval changed"
             for x in tasks:
                 x["suppressed"] = (plan["plan"], x["member"]) in suppressed
+            if area == "Risk" and plan.get("pi"):
+                try:
+                    pop_review.check(s, plan, tenant, t, live)
+                    details["intelligence"] = {
+                        k: plan["pi"][k]
+                        for k in ("result", "scenarios", "referrals", "created")
+                    }
+                except ValueError:
+                    tasks = [q for q in tasks if "signal" not in q]
+                    issue = "Renew population reference"
             out.append(
                 dict(
                     id=plan["id"],
@@ -341,6 +368,8 @@ def apply(s, op, p, actor, live, t, tenant):
     plan = find(s.get("populations", []), p)
     area = text(p, "product")
     require(area in AREAS and plan.get("reviewer") and plan.get("fingerprint"))
+    if area == "Risk" and op != "rq_reopen":
+        pop_review.check(s, plan, tenant, t, live)
     links = evidence(s, tenant, t)
     signoffs = plan.setdefault("signoffs", {})
     release = signoffs.get(area)
@@ -429,7 +458,7 @@ def apply(s, op, p, actor, live, t, tenant):
                 and link["product"] == area
                 and link["member"] == task["member"]
                 and link["target"] == task["target"]
-                and task["kind"] in ("Recapture", "Measure"),
+                and task["kind"] in ("Recapture", "Measure", "Discovery", "Integrity"),
                 "Use a current accepted link for this item",
             )
             row["link"] = event["link"] = link["id"]

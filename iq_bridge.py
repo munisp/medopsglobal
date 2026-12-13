@@ -92,6 +92,12 @@ def apply(s, op, p, actor, live, t, tenant):
     ticket = text(p, "ticket")
     if op == "iq_decide":
         link = find(links, p)
+        if link["product"] == "Risk" and p["decision"] != "Return":
+            import pop_review
+
+            pop_review.check(
+                s, find(s["populations"], dict(id=link["plan"])), tenant, t, live
+            )
         c = find(s["charts"], dict(id=link["chart"]))
         require(
             "decision" not in link and p["decision"] in ("Accept evidence", "Return")
@@ -180,9 +186,20 @@ def apply(s, op, p, actor, live, t, tenant):
     area, target = text(p, "product"), text(p, "target")
     require(
         (area == "Quality" and m["measures"].get(target) == "Gap")
-        or (area == "Risk" and target in m["prior"] and target not in m["current"]),
+        or (area == "Risk" and target in m["prior"] and target not in m["current"])
+        or (
+            area == "Risk"
+            and any(
+                q["member"] == m["key"] and q["target"] == target
+                for q in plan.get("pi", {}).get("result", {}).get("queue", [])
+            )
+        ),
         "Select an open item",
     )
+    if area == "Risk" and plan.get("pi"):
+        import pop_review
+
+        pop_review.check(s, plan, tenant, t, live)
     i = int(text(p, "span")) - 1
     require(
         0 <= i < len(c["spans"])
@@ -245,6 +262,15 @@ def dashboard(s, tenant, t, cert):
             )
         )
     charts = {c["id"]: c for c in s.get("charts", [])}
+    held = set()
+    for plan in s.get("populations", []):
+        if plan.get("pi", {}).get("envelope"):
+            import pop_review
+
+            try:
+                pop_review.check(s, plan, tenant, t, True)
+            except ValueError:
+                held.add(plan["id"])
     links = []
     for x in s.get("iq_links", []):
         c = charts[x["chart"]]
@@ -260,6 +286,8 @@ def dashboard(s, tenant, t, cert):
                 if card["name"] in ("Integrity", x["product"])
             )
         ):
+            state = "Held"
+        if x["plan"] in held and x["product"] == "Risk" and state == "Accept evidence":
             state = "Held"
         links.append(dict(x, state=state))
     return dict(cards=cards, links=links)

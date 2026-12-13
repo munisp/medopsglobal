@@ -59,7 +59,7 @@ Object.assign(cfg.forms,{
  iq_validate:['Verify coding','result|Action|Verify/Return','ticket|Evidence reference'],
  iq_sample:['Create audit sample','mode|Audit type|Mock RADV/HHS RADV/Contract RADV/National RADV','count|Charts|number','ticket|Audit reference'],
  iq_audit:['Record audit','result|Finding|Supported/Discrepancy','ticket|Evidence reference'],
- iq_link:['Link chart evidence','member|Member key','product|Review area|Risk/Quality','target|Missing category or measure key','chart|Chart ID','span|Supported span number (starts at 1)|number','ticket|Crosswalk and evidence reference','check|Confirm identity, service year and authorization|Matched/'],
+ iq_link:['Link chart evidence','member|Member key','product|Review area|Risk/Quality','target|Review category or measure key','chart|Chart ID','span|Supported span number (starts at 1)|number','ticket|Crosswalk and evidence reference','check|Confirm identity, service year and authorization|Matched/'],
  iq_decide:['Decide evidence','decision|Decision|Accept evidence/Return','ticket|Independent evidence reference'],
  iq_scores:['Compare CMS scores','ticket|Scoring run reference',packet],
  iq_reconcile:['Review comparison','decision|Decision|Reconciled/Return','check|SHA-256 of canonical scoring packet','ticket|Validation reference'],
@@ -71,6 +71,11 @@ Object.assign(cfg.forms,{
  reg_cancel:['Cancel filing','ticket|Reason reference'],
  reg_publish:['Release to pickup','check|Confirm the exact payload SHA-256','ticket|Release authorization'],
  reg_response:['Record signed response','ticket|Reconciliation reference',packet],
+ pi_demo:['Load synthetic analysis','ticket|Exercise reference'],
+ pi_import:['Import population analysis','ticket|Approval reference',packet],
+ pi_simulate:['Simulate RAF','blend|V28 weight 0–100|number','stress|Sensitivity −20 to 20 percent|number','ticket|Scenario reference'],
+ pi_refer:['Request clinical review','check|Authorized internal referral|Authorized/','ticket|Clinical authorization reference'],
+ pi_close:['Close referral','decision|Outcome|Reviewed/Declined/Cancelled','ticket|Clinical review reference'],
  rq_import:['Import events and scores','ticket|Input reference',packet],
  rq_assign:['Assign review','owner|Assigned user ID or @me','due|Due date|date','ticket|Work reference'],
  rq_propose:['Submit findings','result|Finding|No change/Unable to verify/Evidence confirmed/Variance explained/New observation','reference|Accepted link ID, observation JSON or review reference','ticket|Source record reference'],
@@ -134,10 +139,10 @@ const view=window.productsView=()=>{
  if(['Risk','Quality'].includes(tab)&&s.pathways){
    const risk=tab==='Risk'
    const plans=s.pathways.filter(d=>d.product===tab).reverse()
-   section('MedOps '+tab,risk?'Review historical categories and score differences. A variance is a reason to investigate, never a diagnosis.':'Trace measure gaps to coded events and review new observations. Results remain internal until independently validated.',btn('navigate','Population','Manage inputs')+btn('rq_import'))
+   section('MedOps '+tab,risk?'Review historical categories and score differences. A variance is a reason to investigate, never a diagnosis.':'Trace measure gaps to coded events and review new observations. Results remain internal until independently validated.',btn('navigate','Population','Manage inputs')+btn('rq_import')+(risk&&state.demo&&!plans.some(p=>p.name==='SIM-Plan')?btn('pi_demo'):''))
    const work=plans.flatMap(d=>d.tasks)
    html+=metrics({'Plans':plans.length,'Open items':work.filter(x=>x.state!=='Reviewed').length,'Overdue':work.filter(x=>x.overdue).length,'Reviewed':work.filter(x=>x.state==='Reviewed').length})
-   html+='<label>Show <select id="rqFilter">'+['All','Outstanding','Assigned','Submitted','Overdue','Held','Reviewed'].map(v=>'<option '+(v===rqFilter?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+   html+='<label>Show <select id="rqFilter">'+['All','Outstanding','Assigned','Submitted','Overdue','Held','Reviewed',...(risk?['Discovery','Integrity','No historical match']:[])].map(v=>'<option '+(v===rqFilter?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
    if(!plans.length)html+='<p>Import a package, then approve its source data in Population.</p>'
    for(const d of plans){
      const r=d.release, v=d.details
@@ -157,6 +162,7 @@ const view=window.productsView=()=>{
        }
      }
      if(risk){
+       html+=populationPanel(d,{btn,row,metrics,usd})
        html+=metrics({'Differences':v.calculation?v.variance_count:'No run','Net RAF difference':v.net_delta==null?'—':(v.net_delta/10000).toFixed(4)})
        if(v.calculation)html+=more('Member scores · units of 0.0001 RAF',v.score_rows)
        html+=more('Separate scenarios · never sum estimates',v.scenarios.map(x=>x.model+' · mean RAF '+x.mean_raf+' · '+usd(x.opportunity_cents)).join('\n'))
@@ -167,12 +173,13 @@ const view=window.productsView=()=>{
          html+=row(q.provider+' · '+q.measure,a.met+' → '+q.met+' met of '+q.eligible+' eligible · '+q.excluded+' excluded · '+q.gaps+' gaps','',q.bps==null?'No denominator':q.bps/100+'%')
        }
      }
-     const tasks=d.tasks.filter(x=>rqFilter==='All'||rqFilter===x.state||(rqFilter==='Overdue'&&x.overdue)||(rqFilter==='Outstanding'&&x.state!=='Reviewed'))
+     const tasks=d.tasks.filter(x=>rqFilter==='All'||rqFilter===x.state||rqFilter===x.kind||(rqFilter==='No historical match'&&x.kind==='Discovery'&&!x.signal.prior_years.length)||(rqFilter==='Overdue'&&x.overdue)||(rqFilter==='Outstanding'&&x.state!=='Reviewed'))
      for(const x of tasks.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))){
        const key=d.id+'|'+x.id
        const tools=r?'':x.state==='Submitted'?btn('rq_review',key):(x.state==='Assigned'?btn('rq_propose',key):'')+btn('rq_assign',key,x.state==='Open'?'Assign':'Reassign')
        const extra=x.comparison?' · RAF difference '+(x.comparison.delta/10000).toFixed(4):x.observed?' · '+x.observed:''
        html+=row(x.member+' · '+x.kind+' · '+x.target,x.provider+extra+(x.owner?' · '+x.owner+' · Due '+x.due:''),tools,[x.state,x.overdue?'Overdue':'',x.suppressed?'Do not contact':''].filter(Boolean).join(' · '))+more('Review evidence and history',x)
+       if(x.signal)html+=populationCase(d,x,key,{row,btn,usd})
      }
      if(!tasks.length)html+='<p>No matching review items.</p>'
    }
@@ -297,6 +304,7 @@ const view=window.productsView=()=>{
 }
 window.switchPage=name=>{
  if(!dashboard.pages.includes(name))return
+ if(tab!==name)rqFilter='All'
  tab=name;view();render();dashboard.close();window.scrollTo(0,0);$('content').focus({preventScroll:true})
 }
 $('products').onclick=e=>{const t=e.target.closest('[data-tab]');if(t)switchPage(t.dataset.tab)}
@@ -321,6 +329,10 @@ $('workspace').onclick=async e=>{
     if(op==='iq_chart')sample.claim=state.suite.claims.find(x=>x.id===key).name
  }
  show(op)
+ if(['pi_close','pi_refer'].includes(op)){
+  const [plan,task]=key.split('|');key=plan
+  const i=document.createElement('input');i.type='hidden';i.name='task';i.value=task;$('inputs').append(i)
+ }
  if(op.startsWith('reg_')){
     const [plan,filing]=key.split('|');key=plan
     for(const [name,value] of Object.entries({product:tab,filing:filing||''})){
@@ -393,7 +405,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['profile_add','episode_add','visit_add','pi_import','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Population Intelligence, synthetic pilot and reference pipeline](docs/POPULATION-INTELLIGENCE.md)
+
 [Recovery intelligence and release guide](docs/AI-RELEASE.md) · [Advisor preview](docs/Advisor.png)
 
 [Insights, alerts and external portals](docs/EXPERIENCE.md) · [Analytics preview](docs/Insights.png) · [Patient preview](docs/Patient.png)

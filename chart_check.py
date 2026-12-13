@@ -144,3 +144,26 @@ for pilot in ("stedi", "partner", "plan"):
             != 0
         )
     print("PASS isolated pilot", pilot)
+
+for mode in ("lake", "prepare", "reference"):
+    args = [
+        "helm",
+        "template",
+        "medops-global",
+        "chart",
+        "--set",
+        "populationJob.mode="
+        + mode
+        + ",populationJob.inputClaim=approved,populationJob.outputClaim=derived,populationJob.run=batch-1,populationJob.settingsSecret=public-settings,image=local/image@sha256:"
+        + "b" * 64,
+    ]
+    job = next(
+        x
+        for x in yaml.safe_load_all(subprocess.check_output(args))
+        if x and x["kind"] == "Job"
+    )
+    k.validate(job, "1.32.0", strict=True)
+    c = job["spec"]["template"]["spec"]["containers"][0]
+    assert c["volumeMounts"][0]["readOnly"] and c["args"][0] == mode
+    assert ("envFrom" in c) == (mode != "lake")
+print("PASS isolated population jobs")

@@ -3,6 +3,7 @@ from pathlib import Path
 from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
+import pop_review
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -158,7 +159,7 @@ def today():
     return dt.datetime.now(dt.timezone.utc).date()
 
 
-def change(tenant, actor, action=None, p=None, rev=None, key=None):
+def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=()):
     if action is None:
         with db() as q:
             snapshot = q(
@@ -238,6 +239,11 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None):
                         raise ValueError(
                             "Check filing storage and journal before retry"
                         ) from None
+                    p = dict(id=action)
+                elif action in pop_review.ACTIONS:
+                    pop_review.apply(
+                        s, action, p, actor, bool(issuer), today(), tenant, roles
+                    )
                     p = dict(id=action)
                 elif action in pathways.ACTIONS:
                     pathways.apply(s, action, p, actor, bool(issuer), today(), tenant)
@@ -553,6 +559,7 @@ def api():
             if (
                 data["action"]
                 in regulatory.ACTIONS
+                | pop_review.ACTIONS
                 | pathways.ACTIONS
                 | iq_operations.ACTIONS
                 | iq_bridge.ACTIONS
@@ -636,6 +643,7 @@ def api():
                 op
                 in (
                     regulatory.ACTIONS
+                    | pop_review.ACTIONS
                     | pathways.ACTIONS
                     | population.ACTIONS
                     | iq_bridge.ACTIONS
@@ -698,7 +706,7 @@ def api():
                 int(data["rev"]),
                 request.headers["Idempotency-Key"],
             ]
-        s, n = change(tenant, actor, *args)
+        s, n = change(tenant, actor, *args, roles=roles)
         view = display(s, tenant)
         if "admin" in roles:
             view["suite"]["certification"] = certification.status(s, tenant)
@@ -874,6 +882,34 @@ def integration_retry():
 @app.get("/health")
 def health():
     return {"name": d.slug, "ready": True}
+
+
+@app.post("/population-guide")
+def population_guide():
+    from common import find
+
+    tenant, actor, roles = identity()
+    if "admin" not in roles or "Risk" not in products_for(tenant):
+        abort(403)
+    try:
+        p = request.get_json()
+        state, rev = change(tenant, actor)
+        if p["rev"] != rev:
+            abort(409)
+        plan = find(state["populations"], p)
+        pop_review.check(state, plan, tenant, today(), bool(issuer))
+        task = find(pathways.candidates(plan, "Risk"), dict(id=p["task"]))
+        if "signal" not in task:
+            abort(400)
+        result = pop_review.guide(task)
+        with db() as q:
+            q(
+                "INSERT INTO advice_log VALUES(?,?,?,?,?,?)",
+                (tenant, actor, task["id"], rev, str(today()), json.dumps(result)),
+            )
+        return jsonify(result)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        abort(400)
 
 
 @app.get("/")

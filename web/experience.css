@@ -205,3 +205,11 @@
   max-height: 640px;
   overflow: auto;
 }
+.pi-panel,.pi-case{background:white;border:1px solid #d2e0eb;border-radius:14px;margin:16px 0;padding:clamp(12px,2vw,25px);overflow-wrap:anywhere}
+.pi-label{font-size:.77rem;color:#006660;font-weight:700;letter-spacing:.055em}
+.pi-compare{margin:22px 0}.pi-bar{display:grid;grid-template-columns:minmax(90px,1fr) 2fr minmax(44px,auto);align-items:center;gap:12px;font-size:.9rem;margin:14px 0}
+.pi-bar progress{width:100%;min-width:0;accent-color:#126aa3;height:18px}
+.pi-bar.current progress{accent-color:#007064}.pi-bar.prior progress{accent-color:#6d61aa}
+.pi-group{border-top:1px solid #dce4ed;padding:10px 0}
+.pi-group summary{cursor:pointer;color:#123857;font-weight:650;padding:8px 1px}
+.pi-case{margin-top:-4px;border-left:4px solid #007064;background:#f7fbfc}
