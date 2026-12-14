@@ -1,5 +1,6 @@
 """FHIR evidence provenance and constrained X217 response interpretation."""
 
+import ehr_auth
 import os, hashlib, json, re, datetime as dt
 import requests
 from common import require, find, text
@@ -17,7 +18,7 @@ def read(prefix, resource, identifier=None):
     with requests.get(
         os.environ[prefix + "URL"].rstrip("/") + "/" + path,
         headers={
-            "Authorization": "Bearer " + os.environ[prefix + "TOKEN"],
+            "Authorization": "Bearer " + ehr_auth.token(prefix),
             "Accept": "application/fhir+json",
         },
         allow_redirects=False,

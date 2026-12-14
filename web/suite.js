@@ -227,6 +227,7 @@ const view=window.productsView=()=>{
  if(tab==='Outreach'&&s.outreach){
    section('Business development','Business information only. Outreach requires human review. No messages are sent.',btn('lead_import')+btn('lead_add'))
    html+=metrics({'Accounts':s.outreach.length,'Review due':s.outreach.filter(l=>l.due_now).length,'Qualified':s.executive.qualified,'Open monthly':usd(s.executive.open_monthly)})
+   if(s.executive.partners) html+=metrics(Object.fromEntries(Object.entries(s.executive.partners).map(([key,v])=>[key+' design pilots',v.active+' / '+v.target])))
    if(s.executive.last_import)html+=more('Latest import',s.executive.last_import)
    for(const l of [...s.outreach].sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||(b.score||0)-(a.score||0))){
       const tools=l.due?btn('lead_step',l.id)+btn('lead_demo',l.id)+(['Research','Contacted','Discovery','Scoped'].includes(l.stage)?btn('lead_deal',l.id):'')+(l.deal?btn('lead_check',l.id)+btn('lead_verify',l.id):''):''

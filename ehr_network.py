@@ -1,5 +1,6 @@
 """Tenant-approved endpoints only. A route is never a vendor certification."""
 
+import ehr_auth
 import os, re, json, requests
 from urllib.parse import urlsplit
 from common import require
@@ -101,7 +102,7 @@ def routes(tenant):
             u.scheme == "https"
             and u.hostname
             and not (u.username or u.password or u.fragment or u.query)
-            and os.getenv(key + "TOKEN")
+            and ehr_auth.configured(key)
         ):
             found[name] = key
     return found
@@ -114,7 +115,7 @@ def request(tenant, route, path):
         url,
         headers={
             "Accept": "application/fhir+json",
-            "Authorization": "Bearer " + os.environ[prefix + "TOKEN"],
+            "Authorization": "Bearer " + ehr_auth.token(prefix),
         },
         allow_redirects=False,
         timeout=(4, 12),

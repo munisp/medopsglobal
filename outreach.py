@@ -25,7 +25,7 @@ SUBJECT = {
 PITCH = {
     "Practice": "Could we compare preparation time and net receipts for one payer product alongside your current biller? Your team keeps filing authority.",
     "Billing partner": "Would you evaluate a jointly reviewed denial queue? You retain client ownership and filing responsibility. We would agree on duplicate prevention and reconciliation first.",
-    "Health plan": "Could we compare evidence retrieval, unsupported coding findings and reviewer agreement against an independently reviewed sample?",
+    "Health plan": "Could we walk through a fictional 2027 risk adjustment sample in 20 minutes? Your team can compare both directions of disagreement before choosing an independent reviewer. Please send no member information.",
     "Advisor": "Would you consider advising a paid 90-day pilot on specialty coding, payer operations and practice onboarding?",
 }
 
@@ -266,6 +266,26 @@ def business(s, op, p, actor, t):
         item.update(reviewer=actor, verified=str(t))
 
 
+def design_partners(active, t):
+    return {
+        track: dict(
+            target=target,
+            active=len(
+                {
+                    canonical(x["company"])
+                    for x in active
+                    if x["track"] == track
+                    and x["stage"] in ("Pilot", "Evaluation", "Renewed")
+                    and x.get("deal")
+                    and not missing(x, t)
+                    and x.get("profile", {}).get("source", "").startswith("Design27.")
+                }
+            ),
+        )
+        for track, target in [("Health plan", 2), ("Practice", 3)]
+    }
+
+
 def executive(s, t, supervisor, cert):
     import practice
 
@@ -278,6 +298,7 @@ def executive(s, t, supervisor, cert):
         and x["stage"] not in ("Renewed", "Agreement", "Pilot", "Evaluation")
     ]
     return dict(
+        partners=design_partners(active, t),
         last_import=s.get("last_import"),
         qualified=sum(x.get("score", 0) >= 70 for x in active),
         open_monthly=sum(d["monthly"] for d in pipeline),

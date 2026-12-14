@@ -1,0 +1,47 @@
+[
+  {
+    "company": "Johns Hopkins Advantage MD",
+    "track": "Health plan",
+    "state": "MD",
+    "need": false,
+    "buyer": false,
+    "locations": 0,
+    "source": "Design27.Hopkins"
+  },
+  {
+    "company": "CareFirst BlueCross BlueShield Advantage",
+    "track": "Health plan",
+    "state": "MD",
+    "need": false,
+    "buyer": false,
+    "locations": 0,
+    "source": "Design27.CareFirst"
+  },
+  {
+    "company": "True Sports Physical Therapy",
+    "track": "Practice",
+    "state": "MD",
+    "need": false,
+    "buyer": false,
+    "locations": 0,
+    "source": "Design27.TrueSports"
+  },
+  {
+    "company": "FX Physical Therapy",
+    "track": "Practice",
+    "state": "MD",
+    "need": false,
+    "buyer": false,
+    "locations": 0,
+    "source": "Design27.FX"
+  },
+  {
+    "company": "OrthoMaryland",
+    "track": "Practice",
+    "state": "MD",
+    "need": false,
+    "buyer": false,
+    "locations": 0,
+    "source": "Design27.OrthoMD"
+  }
+]

@@ -1,3 +1,4 @@
+import ehr_auth
 from domain import steps, apply
 import os, json, requests, re
 
@@ -69,7 +70,7 @@ def fetch(p, tenant=None):
     res = requests.get(
         os.environ[prefix + "URL"].rstrip("/") + "/ExplanationOfBenefit/" + code,
         headers={
-            "Authorization": "Bearer " + os.environ[prefix + "TOKEN"],
+            "Authorization": "Bearer " + ehr_auth.token(prefix),
             "Accept": "application/fhir+json",
         },
         timeout=10,

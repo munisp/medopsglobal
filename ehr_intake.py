@@ -1,5 +1,6 @@
 """Translate an approved scheduled visit or 2027 evidence sample to internal review inputs."""
 
+import ehr_auth
 import argparse, json, datetime as dt, re, os
 from pathlib import Path
 import ehr_network, revenue_fhir, revenue_flow, health_ops
@@ -73,7 +74,7 @@ def intake(tenant, alias, job):
         for key in ("appointment", "coverage", "patient"):
             ref(job[key])
         client = revenue_fhir.R4(
-            os.environ[prefix + "URL"], os.environ[prefix + "TOKEN"]
+            os.environ[prefix + "URL"], ehr_auth.token(prefix)
         )
         return client.intake(job["appointment"], job["coverage"], job["patient"])
     require(
