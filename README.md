@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Medplum FHIR R4 exchange and deployment](docs/MEDPLUM.md)
+
 [Revenue operations and competitive gap register](docs/REVENUE-OPERATIONS.md) · [Simulation and load evidence](docs/revenue-validation.json)
 
 [Simulation Lab validation and pilot requirements](docs/SIMULATION-VALIDATION.md) · [Screening and mixed-load results](docs/simulation-validation.json)

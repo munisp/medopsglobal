@@ -3,7 +3,7 @@ from pathlib import Path
 from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import pop_review, command_center, simulation_lab, revenue_api
+import pop_review, command_center, simulation_lab, revenue_api, medplum_sync
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -65,6 +65,7 @@ with db() as q:
     command_center.init(q)
     simulation_lab.init(q)
     revenue_api.init(q)
+    medplum_sync.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
@@ -169,7 +170,7 @@ def today():
     return dt.datetime.now(dt.timezone.utc).date()
 
 
-def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=()):
+def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), internal=False):
     if action is None:
         with db() as q:
             snapshot = q(
@@ -238,7 +239,11 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=()):
                     tenant, p["subject"], p["role"], today()
                 ):
                     raise ValueError("Portal directory approval required")
-                if action in experience.ACTIONS:
+                if action in ("interop_import", "interop_status"):
+                    if not internal:
+                        abort(403)
+                    p = dict(id=medplum_sync.project_claim(s, action, p, today()))
+                elif action in experience.ACTIONS:
                     experience.apply(s, action, p, actor, today())
                 elif action in regulatory.ACTIONS:
                     try:
@@ -970,6 +975,7 @@ def products_for(tenant):
     return billing.PRODUCTS
 
 
+medplum_sync.install(app, db, lambda: identity(), products_for, bool(issuer))
 simulation_lab.install(app, db, lambda: identity(), products_for)
 revenue_api.install(app, db, lambda: identity(revenue=True) if issuer else identity(), products_for, bool(issuer))
 
@@ -1045,7 +1051,11 @@ def mobile_tasks():
 if __name__ == "__main__":
     import sys, threading
 
-    if "analytics" in sys.argv:
+    if "interop" in sys.argv:
+        if not (dsn and issuer):
+            raise RuntimeError("Exchange requires PostgreSQL and OIDC")
+        medplum_sync.worker(db, change, products_for)
+    elif "analytics" in sys.argv:
         while True:
             command_center.drain(db, change, products_for, today(), bool(issuer))
             time.sleep(1)

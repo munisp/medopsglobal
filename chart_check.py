@@ -188,3 +188,21 @@ assert all(
     "analytical" != r["secretRef"]["name"] for r in pod["containers"][0]["envFrom"]
 )
 print("PASS analytics worker")
+
+exchange = subprocess.check_output([
+    "helm", "template", "medops-global", "chart", "--set",
+    "medplum.enabled=true,medplum.configMap=route,medplum.clientSecret=oauth,"
+    "medplum.smartKeySecret=smart,medplum.configDigest=" + "b" * 64
+])
+workers = {}
+for obj in yaml.safe_load_all(exchange):
+    if obj and obj["kind"] == "Deployment":
+        k.validate(obj, "1.32.0", strict=True)
+        pod = obj["spec"]["template"]["spec"]
+        role = obj["metadata"]["labels"]["role"]
+        workers[role] = pod
+        assert ("oauth" in str(pod)) == (role == "interop")
+        assert ("key.pem" in str(pod)) == (role == "interop")
+        assert ("route.json" in str(pod)) == (role in ("interop", "api"))
+assert workers["interop"]["containers"][0]["command"] == ["python", "main.py", "interop"]
+print("PASS Medplum worker credential isolation")

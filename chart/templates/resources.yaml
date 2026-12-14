@@ -11,8 +11,11 @@
 {{- if and .Values.ediSecret (or (not .Values.ediCatalogClaim) (ne .Values.scheduler "temporal")) }}{{ fail "EDI requires Temporal and ediCatalogClaim" }}{{ end }}
 {{- if and .Values.production (or (not .Values.ediSecret) (not .Values.ediCatalogClaim) (not .Values.ediAuthority)) }}{{ fail "production needs EDI mounts and approval authority" }}{{ end }}
 {{- if and .Values.production (or (not .Values.sloAuthority) (not .Values.sloReport)) }}{{ fail "production requires monitor authority and report names" }}{{ end }}
-{{- range $role := list "api" "worker" "outbox" "consumer" "analytics" }}
-{{- if and (or (ne $role "analytics") $.Values.analyticsWorker) (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
+{{- $mp := .Values.medplum }}
+{{- if and $mp.enabled (or .Values.pilot (not $mp.configMap) (not $mp.clientSecret) (not (regexMatch "^[0-9a-f]{64}$" $mp.configDigest))) }}{{ fail "Medplum requires a non-pilot deployment, configMap, configDigest and clientSecret" }}{{ end }}
+{{- range $role := list "api" "worker" "outbox" "consumer" "analytics" "interop" }}
+{{- $exchange := and $mp.enabled (has $role (list "api" "interop")) }}
+{{- if and (or (ne $role "interop") $mp.enabled) (or (ne $role "analytics") $.Values.analyticsWorker) (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -20,7 +23,7 @@ metadata:
   name: {{ $name }}-{{ $role }}
   labels: {app: {{ $name }}, role: {{ $role }}}
 spec:
-  replicas: {{ if eq $role "api" }}{{ $.Values.minReplicas }}{{ else }}2{{ end }}
+  replicas: {{ if eq $role "api" }}{{ $.Values.minReplicas }}{{ else if eq $role "interop" }}1{{ else }}2{{ end }}
   strategy:
     rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   selector:
@@ -69,7 +72,17 @@ spec:
             {{- if and $.Values.advisorSecret (eq $role "api") }}
             - secretRef: {name: {{ $.Values.advisorSecret | quote }}}
             {{- end }}
+            {{- if eq $role "interop" }}
+            - secretRef: {name: {{ $mp.clientSecret | quote }}}
+            {{- end }}
           env:
+            {{- if $exchange }}
+            - {name: MEDOPS_INTEROP_CONFIG, value: /etc/medops/interop/route.json}
+            - {name: MEDOPS_INTEROP_DIGEST, value: {{ $mp.configDigest | quote }}}
+            {{- if and (eq $role "interop") $mp.smartKeySecret }}
+            - {name: MEDOPS_EHR_PRIVATE_KEY, value: /etc/medops/smart/key.pem}
+            {{- end }}
+            {{- end }}
             {{- if and $.Values.advisorClaim (has $role (list "api" "analytics")) }}
             - {name: MEDOPS_AI_DIR, value: /etc/medops/advisor}
             {{- if eq $role "analytics" }}
@@ -146,6 +159,12 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if $exchange }}
+            - {name: route, mountPath: /etc/medops/interop, readOnly: true}
+            {{- if and (eq $role "interop") $mp.smartKeySecret }}
+            - {name: smart, mountPath: /etc/medops/smart, readOnly: true}
+            {{- end }}
+            {{- end }}
             {{- if and $.Values.pushSecret (eq $role "worker") }}
             - {name: push, mountPath: /etc/medops/push, readOnly: true}
             {{- end }}
@@ -178,6 +197,8 @@ spec:
             httpGet: {path: /health, port: http}
             initialDelaySeconds: 25
             timeoutSeconds: 4
+          {{- else if eq $role "interop" }}
+          command: ["python","main.py","interop"]
           {{- else if eq $role "analytics" }}
           command: ["python","main.py","analytics"]
           {{- else if eq $role "consumer" }}
@@ -188,6 +209,14 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if $exchange }}
+        - name: route
+          configMap: {name: {{ $mp.configMap | quote }}}
+        {{- if and (eq $role "interop") $mp.smartKeySecret }}
+        - name: smart
+          secret: {secretName: {{ $mp.smartKeySecret | quote }}}
+        {{- end }}
+        {{- end }}
         {{- if and $.Values.pushSecret (eq $role "worker") }}
         - name: push
           secret: {secretName: {{ $.Values.pushSecret | quote }}}

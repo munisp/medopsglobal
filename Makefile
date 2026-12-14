@@ -14,3 +14,7 @@ lake:
 	python fleet.py "$$root/fleet" --generate 1000 --block 300 && \
 	python pop_pipeline.py lake "$$root/data" "$$root/lake" && \
 	python pop_fidelity.py "$$root/data/train.jsonl" "$$root/profile.json"
+
+.PHONY: test-medplum
+test-medplum:
+	bash checks/medplum_fixture.sh

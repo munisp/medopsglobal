@@ -275,6 +275,7 @@ const view=window.productsView=()=>{
  }
  if(tab==='Connections'){
    section('EHR connections','Named FHIR endpoint profiles for active ExplanationOfBenefit reads. Administrators provision each connection. Validate vendor access and scopes before use.')
+   if(state.experience.admin)html+='<section class="viz" id="interop"></section>'
    html+=['Default','Epic','Oracle','athenahealth','WebPT','Medplum','Other'].map(n=>row(n,s.integrations.includes(n)?'Configured · verify with an authorized read':'Requires configured FHIR endpoint and token',s.integrations.includes(n)?btn('connector',n,'Fetch EOB'):'')).join('')
  }
  if(tab==='Reliability'){

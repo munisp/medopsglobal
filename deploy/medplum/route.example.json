@@ -1,0 +1,20 @@
+{
+  "tenant": "synthetic",
+  "route": "ehr-r4",
+  "project": "00000000-0000-4000-8000-000000000001",
+  "expires": "2027-01-01",
+  "interval": 900,
+  "writeback": false,
+  "types": ["Patient", "ExplanationOfBenefit", "Coverage", "Observation", "Task"],
+  "source": {
+    "base": "https://ehr.example.invalid/fhir/R4",
+    "token_url": "https://ehr.example.invalid/oauth2/token",
+    "client": "example-client",
+    "scope": "system/Patient.r system/ExplanationOfBenefit.r system/Coverage.r system/Observation.r"
+  },
+  "target": {
+    "base": "https://api.example.invalid/fhir/R4",
+    "token_url": "https://api.example.invalid/oauth2/token",
+    "client": "00000000-0000-4000-8000-000000000002"
+  }
+}

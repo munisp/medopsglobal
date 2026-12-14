@@ -37,3 +37,10 @@ populationJob:
   settingsSecret: ""
   run: ""
 analyticsWorker: false
+
+medplum:
+  enabled: false
+  configMap: ""
+  configDigest: ""
+  clientSecret: ""
+  smartKeySecret: ""

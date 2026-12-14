@@ -8,6 +8,13 @@ with sync_playwright() as p:
     )
     for d, port, width in [(".", 8111, 1280), (".", 8111, 390)]:
         with tempfile.TemporaryDirectory() as tmp:
+            import datetime as dt
+            from cms_v28 import digest
+            cfg = json.loads(Path("deploy/medplum/route.example.json").read_text())
+            end = str(dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=7))
+            cfg.update(tenant="sandbox", expires=end)
+            route = Path(tmp) / "route.json"
+            route.write_text(json.dumps(cfg))
             api = subprocess.Popen(
                 [
                     __import__("sys").executable,
@@ -19,7 +26,8 @@ with sync_playwright() as p:
                     "main:app",
                 ],
                 cwd=d,
-                env=dict(os.environ, DB=tmp + "/trial.db"),
+                env=dict(os.environ, DB=tmp + "/trial.db",
+                         MEDOPS_INTEROP_CONFIG=str(route), MEDOPS_INTEROP_DIGEST=digest(cfg)),
             )
             gate = subprocess.Popen(["./gateway"], cwd=d)
             try:
@@ -245,6 +253,18 @@ with sync_playwright() as p:
                 page.wait_for_selector("text=Authorization Approved")
                 for name in ("Recover", "Benchmarks", "Connections", "Fees"):
                     tab(name)
+                    if name == "Connections":
+                        page.locator("#interop h2").wait_for(timeout=10000)
+                        assert "Medplum exchange" in page.locator("#interop").inner_text()
+                        page.locator("#interop summary").first.click()
+                        for field, value in dict(patient="p-demo", eob="e-demo", consent="ref",
+                                                 owner="Demo", amount="12.50", due=end, expires=end).items():
+                            page.fill(f'#interopForm [name="{field}"]', value)
+                        page.click("#interopForm button")
+                        page.locator("#interopJobs summary").wait_for(timeout=5000)
+                        assert "Review" in page.locator("#interopJobs").inner_text()
+                        assert not page.locator('[data-exchange="approve"]').count()
+                        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
                     page.wait_for_selector("#workspace h1")
                 assert page.evaluate(
                     "document.documentElement.scrollWidth<=innerWidth+1"
