@@ -55,6 +55,28 @@ def run():
     selection = [
         dict(type=v["resourceType"], id=v["id"]) for v in (patient, cov, obs, eob)
     ]
+    import payer_exchange
+
+    request = dict(
+        tenant="fixture",
+        project=source.project(),
+        study=namespace,
+        member="M1",
+        patient=patient["id"],
+        provider=eob["provider"]["reference"].split("/")[1],
+        purpose="documentation",
+    )
+    first = payer_exchange.exchange(source, request)
+    assert (
+        first["status"] == "requested"
+        and payer_exchange.exchange(source, request) == first
+    )
+    original = source.read("Task", first["task"])
+    source.call("PUT", address(original), dict(original, status="completed"))
+    assert (
+        payer_exchange.exchange(source, request, first["task"])["status"] == "completed"
+    )
+    print("PASS IQ provider request, conditional replay and completion")
     initial, _ = bridge.sync(selection)
     assert initial["writes"] == 4
     again, _ = bridge.sync(selection)

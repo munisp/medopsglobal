@@ -1,13 +1,15 @@
 """Independent MedOps IQ payer service. No provider API or claims worker."""
 
-import datetime as dt
+import datetime as dt, time, uuid
 from contextlib import contextmanager
 import json, os, re, sqlite3
 from pathlib import Path
 import jwt
 from flask import Flask, abort, jsonify, request, send_from_directory
-import access, payer_study as study, payer_protocol
+import access, payer_study as study, payer_protocol, payer_origin, simulation_lab
 from common import require
+import payer_portfolio
+from medplum_client import Retry
 
 CLIENT = "medops-iq"
 ROLES = set(study.ROLES.values()) | set(study.READERS)
@@ -35,6 +37,8 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
         require(
             re.fullmatch(r".+@sha256:[a-f0-9]{64}", os.environ["IMAGE"])
             and os.environ["MEDOPS_IQ_AUTHORITY"]
+            and os.environ["IQ_STEWARD_KEY"]
+            and os.environ["IQ_MFA_ACR"]
         )
         jwks = jwt.PyJWKClient(issuer + "/protocol/openid-connect/certs")
 
@@ -62,6 +66,14 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
         if not demo:
             q("SELECT pg_advisory_xact_lock(987151)")
         access.init(q)
+        simulation_lab.init(q)
+        payer_portfolio.init(q)
+        q(
+            "CREATE TABLE IF NOT EXISTS iq_roster(tenant TEXT,principal TEXT,role TEXT,id TEXT,PRIMARY KEY(tenant,principal,role,id))"
+        )
+        q(
+            "CREATE TABLE IF NOT EXISTS iq_access(event TEXT PRIMARY KEY,tenant TEXT,principal TEXT,role TEXT,id TEXT,rev INTEGER,accessed BIGINT)"
+        )
         q(
             "CREATE TABLE IF NOT EXISTS iq_studies(tenant TEXT,id TEXT,rev INTEGER,body TEXT,PRIMARY KEY(tenant,id))"
         )
@@ -94,7 +106,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
         )
         return response
 
-    def identity():
+    def authenticate():
         if demo:
             role = request.headers.get("X-Demo-Role", "sponsor")
             if role not in ROLES:
@@ -113,11 +125,41 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 options={"require": ["exp", "sub", "tenant"]},
             )
             roles = set(claims["resource_access"][CLIENT]["roles"]) & ROLES
-            if claims["tenant"] != tenant or len(roles) != 1 or not claims["sub"]:
+            if (
+                claims.get("acr") != os.environ["IQ_MFA_ACR"]
+                or claims["tenant"] != tenant
+                or len(roles) != 1
+                or not claims["sub"]
+            ):
                 abort(403)
             return claims["sub"], roles.pop()
         except (jwt.PyJWTError, KeyError, ValueError, TypeError):
             abort(401)
+
+    def identity():
+        actor, role = authenticate()
+        with db() as q:
+            q(
+                "INSERT INTO iq_roles VALUES(?,?,?) ON CONFLICT DO NOTHING",
+                (tenant, actor, role),
+            )
+            if (
+                q(
+                    "SELECT role FROM iq_roles WHERE tenant=? AND actor=?",
+                    (tenant, actor),
+                ).fetchone()[0]
+                != role
+            ):
+                abort(403)
+        return actor, role
+
+    payer_portfolio.install(app, db, identity, tenant, demo, clock)
+
+    def lab_identity():
+        actor, role = identity()
+        return tenant, actor, [role]
+
+    simulation_lab.install(app, db, lab_identity, None, payer=True)
 
     @app.get("/ready")
     def ready():
@@ -131,14 +173,16 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
 
     @app.get("/<name>")
     def static_file(name):
-        if name not in ("payer.css", "payer.js"):
+        if name not in ("payer.css", "payer.js", "simulation.js", "payer_ops.js"):
             abort(404)
         return send_from_directory("web", name)
 
     def visible(s, role, actor, t):
         if not demo and s["phase"] != "Stopped":
             try:
-                payer_protocol.verify(s["scope"], s["authorization"], t)
+                payer_protocol.verify(
+                    s["scope"], s["authorization"], t, s["provenance"]
+                )
             except (ValueError, TypeError, KeyError):
                 s["phase"] = "Authorization hold"
         return study.view(s, role, actor, t)
@@ -149,32 +193,42 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
         t = clock()
         try:
             with db() as q:
-                q(
-                    "INSERT INTO iq_roles VALUES(?,?,?) ON CONFLICT DO NOTHING",
-                    (tenant, actor, role),
-                )
-                if (
-                    q(
-                        "SELECT role FROM iq_roles WHERE tenant=? AND actor=?",
-                        (tenant, actor),
-                    ).fetchone()[0]
-                    != role
-                ):
-                    abort(403)
                 if request.method == "GET":
                     page = int(request.args.get("page", "0"))
                     require(0 <= page <= 100000)
                     rows = q(
-                        "SELECT body FROM iq_studies WHERE tenant=? ORDER BY id LIMIT 11 OFFSET ?",
-                        (tenant, page * 10),
+                        "SELECT s.body,s.id,s.rev FROM iq_roster r JOIN iq_studies s ON s.tenant=r.tenant AND s.id=r.id WHERE r.tenant=? AND r.principal=? AND r.role=? ORDER BY s.id LIMIT 11 OFFSET ?",
+                        (
+                            tenant,
+                            payer_origin.principal(tenant, actor),
+                            role,
+                            page * 10,
+                        ),
                     ).fetchall()
+                    for _, ident, rev in rows[:10]:
+                        q(
+                            "INSERT INTO iq_access VALUES(?,?,?,?,?,?,?)",
+                            (
+                                uuid.uuid4().hex,
+                                tenant,
+                                payer_origin.principal(tenant, actor),
+                                role,
+                                ident,
+                                rev,
+                                int(time.time()),
+                            ),
+                        )
                     return jsonify(
                         tenant=tenant,
                         role=role,
                         demo=demo,
                         more=len(rows) > 10,
                         studies=[
-                            visible(json.loads(r[0]), role, actor, t) for r in rows[:10]
+                            v
+                            for r in rows[:10]
+                            if not (v := visible(json.loads(r[0]), role, actor, t)).get(
+                                "restricted"
+                            )
                         ],
                     )
                 if not request.is_json:
@@ -199,20 +253,33 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 else:
                     require(type(p["id"]) == str and type(p["revision"]) == int)
                     row = q(
-                        "SELECT body,rev FROM iq_studies WHERE tenant=? AND id=?",
+                        "SELECT body,rev FROM iq_studies WHERE tenant=? AND id=?"
+                        + ("" if demo else " FOR UPDATE"),
                         (tenant, p["id"]),
                     ).fetchone()
                     if not row:
                         abort(404)
+                    if not payer_origin.permitted(
+                        json.loads(row[0])["scope"], role, actor
+                    ):
+                        abort(403)
                     if row[1] != p["revision"]:
                         abort(409)
                     current, old = json.loads(row[0]), row[1]
                 if not demo and current is not None and p["action"] != "stop":
-                    payer_protocol.verify(current["scope"], current["authorization"], t)
+                    payer_protocol.verify(
+                        current["scope"],
+                        current["authorization"],
+                        t,
+                        current["provenance"],
+                    )
                 s = study.change(current, p, actor, role, t, tenant, demo)
                 if not demo and not old:
-                    payer_protocol.verify(s["scope"], p["authorization"], t)
+                    payer_protocol.verify(
+                        s["scope"], p["authorization"], t, p["provenance"]
+                    )
                     s["authorization"] = p["authorization"]
+                    s["provenance"] = p["provenance"]
                 values = (old + 1, json.dumps(s, allow_nan=False), tenant, s["id"])
                 cursor = (
                     q(
@@ -227,11 +294,19 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 )
                 if cursor.rowcount != 1:
                     abort(409)
+                if not old:
+                    for assigned, principal in s["scope"]["roster"].items():
+                        q(
+                            "INSERT INTO iq_roster VALUES(?,?,?,?)",
+                            (tenant, principal, assigned, s["id"]),
+                        )
                 q(
                     "INSERT INTO iq_trail VALUES(?,?,?,?)",
                     (tenant, s["id"], old + 1, json.dumps(s["audit"][-1])),
                 )
                 return jsonify(study.view(s, role, actor, t))
+        except Retry:
+            abort(503)
         except (
             KeyError,
             ValueError,

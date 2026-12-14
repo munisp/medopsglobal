@@ -209,7 +209,7 @@ print("PASS Medplum worker credential isolation")
 
 payer = subprocess.check_output([
     "helm", "template", "iq-payer", "deploy/iq-payer", "--set-string",
-    "tenant=test,contractEnd=2027-01-01,runtimeSecret=payer-runtime,image=example.invalid/iq@sha256:" + "a"*64
+    "tenant=test,contractEnd=2027-01-01,runtimeSecret=payer-runtime,exchangeSecret=iq-mp,receiptSecret=iq-receipt,image=example.invalid/iq@sha256:" + "a"*64
 ])
 objects = list(yaml.safe_load_all(payer))
 assert {o["kind"] for o in objects} == {"Deployment","Service"}
@@ -217,3 +217,5 @@ for o in objects:
     k.validate(o,"1.32.0",strict=True)
 assert b"payer_iq:create_app()" in payer and b"STRIPE" not in payer and b"main:app" not in payer
 print("PASS standalone payer service")
+
+assert all(k in payer for k in (b"IQ_MEDPLUM_SECRET",b"IQ_STEWARD_KEY",b"IQ_MFA_ACR",b"IQ_RECEIPT_KEY"))

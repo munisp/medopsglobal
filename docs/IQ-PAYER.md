@@ -1,5 +1,7 @@
 # MedOps IQ for payers
 
+Read the [validation program and 20-item release register](IQ-RELEASE.md) before taking in a payer cohort.
+
 This service supports a health plan's retrospective validation of existing quality classifications and risk review flags. Run it independently of the MedOps Global provider service. It shares the repository, image and some validation code. It has a separate entry point, database, OIDC audience, cookie, tenant contract and Kubernetes chart. There is no dependency on a provider subscription, provider API, Stripe, claims worker or clearinghouse. The original suite's billing and workspaces are unchanged. Contract dates are provisioned manually. No customer has been onboarded by this change.
 
 See the [clinical pilot and certification packet](IQ-PILOT.md) for the proposed first buyer, study design and draft inquiries.
@@ -12,7 +14,7 @@ Install the repository requirements and run `python payer_iq.py` from the reposi
 
 Build the existing Dockerfile and pin the image digest. Use a distinct namespace and PostgreSQL database for each payer. Do not reuse a provider database, identity client or credentials. The chart runs Gunicorn with `payer_iq:create_app()`. Expose the internal service only behind the organization's approved TLS ingress. Restrict ingress and egress, protect the database and backups, test restoration, export protected audit events and agree on deletion schedules before any protected data is introduced.
 
-Create an OIDC client called `medops-iq` with redirect URL `PUBLIC_URL/callback`, a matching audience and a tenant claim. Use the Keycloak issuer with its realm signing keys. Assign exactly one of the following client roles per person. A subject is pinned to the first role used in a tenant. A role is pinned to the first actor performing it on each study. Ensure unique named accounts and manage loss of access through a controlled restart of the study. Account identity alone cannot verify clinical qualifications.
+Create an OIDC client called `medops-iq` with redirect URL `PUBLIC_URL/callback`, a matching audience and a tenant claim. Use the Keycloak issuer with its realm signing keys. Assign exactly one of the following client roles per person. A subject is pinned to the first role used in a tenant. The intake signer must bind all six roles to distinct OIDC subjects before any member queue can open. Ensure unique named accounts and manage loss of access through a controlled restart of the study. Account identity alone cannot verify clinical qualifications.
 
 | Role | Responsibility |
 |---|---|
@@ -22,14 +24,14 @@ Create an OIDC client called `medops-iq` with redirect URL `PUBLIC_URL/callback`
 | adjudicator | Independently resolve discordant records |
 | compliance | Attach externally reviewed, internally signed evidence |
 
-Provision a dedicated Secret with DATABASE_URL, COOKIE_KEY (at least 32 random characters), OIDC_SECRET, OIDC_ISSUER, PUBLIC_URL and MEDOPS_IQ_AUTHORITY (base64 raw Ed25519 public key). Keep signing keys outside MedOps. Use an authority controlled by the independent review function. Set contractEnd to the last authorized UTC date. A changed image invalidates intake authorization, so reconcile and close active studies before upgrading. Expiration blocks new review activity. It does not purge retained data.
+Provision a dedicated Secret with DATABASE_URL, COOKIE_KEY (at least 32 random characters), OIDC_SECRET, OIDC_ISSUER, PUBLIC_URL, IQ_MFA_ACR (the exact IdP assurance level that requires MFA), IQ_STEWARD_KEY (the independent source steward public key) and MEDOPS_IQ_AUTHORITY (base64 raw Ed25519 public key). Keep signing keys outside MedOps. Use an authority controlled by the independent review function. Set contractEnd to the last authorized UTC date. A changed image invalidates intake authorization, so reconcile and close active studies before upgrading. Expiration blocks new review activity. It does not purge retained data.
 
 ```sh
 helm template iq deploy/iq-payer --set-string "tenant=$TENANT,contractEnd=$END,runtimeSecret=$SECRET_NAME,image=$IMAGE"
 helm upgrade --install iq deploy/iq-payer --namespace "$NAMESPACE" --set-string "tenant=$TENANT,contractEnd=$END,runtimeSecret=$SECRET_NAME,image=$IMAGE"
 ```
 
-The browser and API share GET and POST /studies. GET pages are zero-based, ten studies per page. Updates require the latest study ID and revision. A conflict returns 409. Refresh and review the saved state before retry. The study and audit event commit together in PostgreSQL. The event hash links to its predecessor. Database administrators can change database content, so independently retain and reconcile protected audit copies. No live connection to member charts or external filing is enabled.
+The browser and API share GET and POST /studies. GET pages are zero-based, ten studies per page. Updates require the latest study ID and revision. A conflict returns 409. Refresh and review the saved state before retry. The study and audit event commit together in PostgreSQL. The event hash links to its predecessor. Database administrators can change database content, so independently retain and reconcile protected audit copies. Provider tasks require additional configuration and signed authorization. There is no automatic regulatory filing.
 
 ## Authorization and data contract
 
@@ -37,19 +39,19 @@ Use the plan_load structure in [review examples](../web/review-examples.json). T
 
 Quality evaluates supplied Gap, Met and Excluded classifications for one target. It does not independently calculate a licensed measure. Risk evaluates a prior category in a cohort where everyone had that prior category. Its absence from current categories flags a review candidate. A flag does not establish a diagnosis, payment or coding decision. Both modes require positive and negative examples.
 
-Generate an unsigned intake manifest inside the approved environment. Set IMAGE to the exact deployed digest reference. EXPIRY is exclusive and must be within 90 days of issuance.
+Prepare ROSTER as a JSON object mapping each of the six role names to its exact OIDC subject. PROVENANCE is a signed source envelope described in the [release register](IQ-RELEASE.md). Generate an unsigned intake manifest inside the approved environment. Set IMAGE to the exact deployed digest reference. EXPIRY is exclusive and must be within 90 days of issuance.
 
 ```sh
-python payer_protocol.py "$TENANT" Quality "$TARGET" "$PROTOCOL" "$COHORT" "$EXPIRY" > intake.json
+python payer_protocol.py "$TENANT" Quality "$TARGET" "$PROTOCOL" "$COHORT" "$ROSTER" "$PROVENANCE" "$EXPIRY" > intake.json
 ```
 
-The external authority must check the protocol, permitted use, clinical roster, source provenance, applicable licensing and exact cohort before signing the original JSON bytes. For both intake and final evidence, package base64 bytes in payload and the base64 Ed25519 signature in signature. Upload this envelope with the unchanged cohort. The application checks the signed scope, including the product, target, plan, year, version, cohort, thresholds, tenant and image. An invalid signature or changed scope prevents enrollment. Signed intake authorizes only retrospective review.
+The external authority must check the protocol, permitted use, clinical roster, source provenance, applicable licensing and exact cohort before signing the original JSON bytes. For both intake and final evidence, package base64 bytes in payload and the base64 Ed25519 signature in signature. Upload the signed authorization, signed provenance, roster and unchanged cohort. For retrospective cases the compliance lead must register the five review prerequisites before the director can approve readings. The application checks the signed scope, including the product, target, plan, year, version, cohort, thresholds, tenant and image. An invalid signature or changed scope prevents enrollment. Signed intake authorizes only retrospective review.
 
 ## Evidence and withdrawal
 
 The aggregate download contains counts, confusion matrix, failed checks, study scope and digests. Use its scope hash after director acceptance as the scope string in scope.json for [IQ evidence assembly](../iq_evidence.py). Use [the independent comparison tool](../iq_qualification.py) to create qualification.json. For Quality the actual file must be the original frozen plan packet and the independently controlled reference must include all three scenarios. Never generate reference outcomes from predictions for a real validation. Risk also requires the existing CMS parity comparison. Attach the required distinct PDFs and have the authority check their provenance and scope before signing the assembled payload. Internal signature verification does not authenticate an NCQA award or CMS endorsement.
 
-Stop a study immediately if permission is withdrawn, source identities are incorrect or blinding is compromised. The stop action preserves history, removes reading queues and puts attached evidence on hold. Neither acceptance nor evidence upload triggers submissions or changes to patient data.
+Stop a study immediately if permission is withdrawn, source identities are incorrect or blinding is compromised. The stop action does not cancel external Tasks already sent. The stop action preserves history, removes reading queues and puts attached evidence on hold. Neither acceptance nor evidence upload triggers submissions or changes to patient data.
 
 ## Reproduction
 

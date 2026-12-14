@@ -1,0 +1,183 @@
+"""Steward-signed monthly analytics with separately approved PMPM statements."""
+
+import json, datetime as dt, os
+from flask import request, abort, jsonify
+from payer_population import forecast, validate
+from payer_origin import signed
+from cms_v28 import digest
+from common import require
+import iq_bridge
+
+
+def init(q):
+    q(
+        "CREATE TABLE IF NOT EXISTS iq_months(tenant TEXT,plan TEXT,month TEXT,measure TEXT,actor TEXT,body TEXT,PRIMARY KEY(tenant,plan,month,measure))"
+    )
+    q(
+        "CREATE TABLE IF NOT EXISTS iq_invoices(tenant TEXT,plan TEXT,month TEXT,body TEXT,PRIMARY KEY(tenant,plan,month))"
+    )
+
+
+def invoice(report, contract, t):
+    validate(report)
+    require(report["classification"] == "retrospective")
+    r = iq_bridge.signed(contract)
+    require(
+        r["kind"] == "iq-pmpm-v1"
+        and r["tenant"] == report["tenant"]
+        and r["plan"] == report["plan"]
+        and r["currency"] == "USD"
+    )
+    start, end = map(dt.date.fromisoformat, (r["start"], r["end"]))
+    month = dt.date.fromisoformat(report["month"] + "-01")
+    require(
+        start.day == end.day == 1 and start <= month < end and month < t.replace(day=1)
+    )
+    cents = r["unit_cents"]
+    require(type(cents) == int and 0 < cents <= 100000)
+    return dict(
+        tenant=r["tenant"],
+        plan=r["plan"],
+        month=report["month"],
+        member_months=report["totals"]["members"],
+        currency="USD",
+        unit_cents=cents,
+        total_cents=report["totals"]["members"] * cents,
+        contract=digest(contract),
+        source=digest(report),
+        status="Approved statement",
+        issued=str(t),
+    )
+
+
+def training(tenant):
+    return dict(
+        kind="iq-month-v1",
+        tenant=tenant,
+        plan="Example",
+        measure="DEMO-Q",
+        month="2025-12",
+        classification="synthetic",
+        version="training",
+        input=digest("test"),
+        totals=dict(
+            members=2000,
+            eligible=1600,
+            excluded=100,
+            met=1100,
+            gaps=400,
+            prior_raf=18000000,
+            current_raf=19000000,
+            allowed_cents=87000000,
+            paid_cents=68000000,
+        ),
+    )
+
+
+def install(app, db, identity, tenant, demo, clock):
+    @app.route("/portfolio", methods=["GET", "POST"])
+    def portfolio():
+        actor, role = identity()
+        if role not in ("sponsor", "director", "compliance"):
+            abort(403)
+        try:
+            with db() as q:
+                if request.method == "GET":
+                    page = int(request.args.get("page", "0"))
+                    require(0 <= page <= 100000)
+                    rows = q(
+                        "SELECT m.body,i.body FROM iq_months m LEFT JOIN iq_invoices i ON m.tenant=i.tenant AND m.plan=i.plan AND m.month=i.month WHERE m.tenant=? ORDER BY m.month DESC,m.plan,m.measure LIMIT 25 OFFSET ?",
+                        (tenant, page * 24),
+                    ).fetchall()
+                    return jsonify(
+                        more=len(rows) > 24,
+                        months=[
+                            dict(
+                                report=json.loads(r)["report"],
+                                statement=json.loads(i)["statement"] if i else None,
+                            )
+                            for r, i in rows[:24]
+                        ],
+                    )
+                p = request.get_json()
+                op = p["action"]
+                if op == "import":
+                    if role != "sponsor":
+                        abort(403)
+                    packet = None if demo else p["packet"]
+                    report = training(tenant) if demo else signed(packet)
+                    validate(report)
+                    require(report["tenant"] == tenant)
+                    key = (tenant, report["plan"], report["month"])
+                    if not demo:
+                        q("SELECT pg_advisory_xact_lock(hashtext(?))", (digest(key),))
+                    peers = q(
+                        "SELECT body FROM iq_months WHERE tenant=? AND plan=? AND month=?",
+                        key,
+                    ).fetchall()
+                    for peer in peers:
+                        other = json.loads(peer[0])["report"]
+                        require(
+                            other["classification"] == report["classification"]
+                            and all(
+                                other["totals"][k] == report["totals"][k]
+                                for k in (
+                                    "members",
+                                    "prior_raf",
+                                    "current_raf",
+                                    "allowed_cents",
+                                    "paid_cents",
+                                )
+                            )
+                        )
+                    saved = q(
+                        "INSERT INTO iq_months VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                        (
+                            *key,
+                            report["measure"],
+                            actor,
+                            json.dumps(dict(report=report, packet=packet)),
+                        ),
+                    )
+                    if saved.rowcount != 1:
+                        abort(409)
+                    return jsonify(report)
+                key = (tenant, p["plan"], p["month"])
+                row = q(
+                    "SELECT actor,body FROM iq_months WHERE tenant=? AND plan=? AND month=? AND measure=?",
+                    (*key, p["measure"]),
+                ).fetchone()
+                if not row:
+                    abort(404)
+                payload = json.loads(row[1])
+                report = payload["report"]
+                if not demo:
+                    require(digest(signed(payload["packet"])) == digest(report))
+                if op == "scenario":
+                    return jsonify(forecast(report, p["assumptions"]))
+                if op != "approve" or demo or role != "compliance" or row[0] == actor:
+                    abort(403)
+                statement = invoice(report, p["contract"], clock())
+                saved = q(
+                    "INSERT INTO iq_invoices VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                    (
+                        *key,
+                        json.dumps(
+                            dict(
+                                statement=statement, actor=actor, contract=p["contract"]
+                            )
+                        ),
+                    ),
+                )
+                if saved.rowcount != 1:
+                    abort(409)
+                return jsonify(statement)
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+            AttributeError,
+            OverflowError,
+            RecursionError,
+        ):
+            abort(422)

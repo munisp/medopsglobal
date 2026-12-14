@@ -18,3 +18,9 @@ lake:
 .PHONY: test-medplum
 test-medplum:
 	bash checks/medplum_fixture.sh
+
+.PHONY: test-iq-payer
+test-iq-payer:
+	python -m unittest test_payer_iq test_payer_program
+	PYTHONPATH=. python checks/payer_browser.py
+	PYTHONPATH=. python checks/payer_postgres.py

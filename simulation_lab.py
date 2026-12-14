@@ -187,12 +187,14 @@ def run(inputs, measurements=None):
     return dict(result, run=digest(result))
 
 
-def install(app, db, identity, products):
+def install(app, db, identity, products, *, payer=False):
     # Keep all synthetic reports separate from operational and release evidence.
     @app.route("/simulation", methods=["GET", "POST"])
     def lab():
         tenant, actor, roles = identity()
-        if "admin" not in roles or "Revenue" not in products(tenant):
+        if payer:
+            if not set(roles) & {"sponsor","director","compliance"}:abort(403)
+        elif "admin" not in roles or "Revenue" not in products(tenant):
             abort(403)
         if request.method == "GET":
             with db() as q:

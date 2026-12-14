@@ -30,10 +30,22 @@ spec:
             - {name: IMAGE, value: {{ .Values.image | quote }}}
             - {name: IQ_TENANT, value: {{ required "Tenant required" .Values.tenant | quote }}}
             - {name: IQ_CONTRACT_END, value: {{ .Values.contractEnd | quote }}}
-            {{- range $key := list "DATABASE_URL" "COOKIE_KEY" "OIDC_ISSUER" "OIDC_SECRET" "PUBLIC_URL" "MEDOPS_IQ_AUTHORITY" }}
+            {{- range $key := list "DATABASE_URL" "COOKIE_KEY" "OIDC_ISSUER" "OIDC_SECRET" "PUBLIC_URL" "MEDOPS_IQ_AUTHORITY" "IQ_MFA_ACR" "IQ_STEWARD_KEY" }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef: {name: {{ required "Dedicated runtime Secret required" $.Values.runtimeSecret | quote }}, key: {{ $key }}}
+            {{- end }}
+            {{- if .Values.exchangeSecret }}
+            {{- range $key := list "IQ_MEDPLUM_PROJECT" "IQ_MEDPLUM_ORIGIN" "IQ_MEDPLUM_CLIENT" "IQ_MEDPLUM_SECRET" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.exchangeSecret | quote }}, key: {{ $key }}}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.receiptSecret }}
+            - name: IQ_RECEIPT_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.receiptSecret | quote }}, key: IQ_RECEIPT_KEY}
             {{- end }}
           resources:
             requests: {cpu: 250m, memory: 384Mi}

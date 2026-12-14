@@ -3,13 +3,17 @@
 from collections import Counter
 import datetime as dt
 import json, math, os, re
-import population, iq_bridge, iq_qualification
+import population, iq_bridge, iq_qualification, payer_origin
 from cms_v28 import digest
+import payer_exchange, payer_program
 from common import require
 
 LABELS = {"Quality": ["Gap", "Met", "Excluded"], "Risk": ["Flag", "Clear"]}
 ROLES = {
     "open": "sponsor",
+    "milestone": "compliance",
+    "receipt": "compliance",
+    "provider": "director",
     "approve": "director",
     "resolve": "adjudicator",
     "accept": "director",
@@ -41,6 +45,17 @@ def freeze(p, actor, t, tenant, demo):
             )
             values[m["key"]] = "Clear" if target in m["current"] else "Flag"
     require(len(set(values.values())) >= 2, "Include positive and negative examples")
+    if demo:
+        roster = payer_origin.roster(
+            tenant, {k: "demo-" + k for k in payer_origin.ROLES}
+        )
+        synthetic = True
+        source = "training"
+    else:
+        evidence = payer_origin.origin(p["provenance"], cohort, tenant, t)
+        synthetic = evidence["classification"] == "synthetic"
+        roster = payer_origin.roster(tenant, p["roster"])
+        source = digest(evidence)
     scope = dict(
         tenant=tenant,
         product=product,
@@ -53,9 +68,11 @@ def freeze(p, actor, t, tenant, demo):
         cohort=digest(cohort),
         predictions=digest(values),
         thresholds=THRESHOLDS,
-        synthetic=demo,
+        synthetic=synthetic,
+        roster=roster,
+        source=source,
         image=os.getenv("IMAGE", "local"),
-        study_version=1,
+        study_version=2,
     )
     values = dict(
         sorted(values.items(), key=lambda item: digest([scope["cohort"], item[0]]))
@@ -192,10 +209,12 @@ def change(s, p, actor, role, t, tenant, demo):
     if op == "open":
         require(s is None)
         s = freeze(p, actor, t, tenant, demo)
+        require(payer_origin.permitted(s["scope"], role, actor))
     else:
         require(s and s["phase"] != "Stopped" and s["scope"]["tenant"] == tenant)
         require(
-            s["scope"]["synthetic"] == demo
+            payer_origin.permitted(s["scope"], role, actor)
+            and (not demo or s["scope"]["synthetic"])
             and digest(s["scope"]) == s["id"]
             and digest(s["values"]) == s["scope"]["predictions"]
         )
@@ -210,6 +229,11 @@ def change(s, p, actor, role, t, tenant, demo):
                 "Independent reviewer required",
             )
             s["assigned"][role] = actor
+        if op not in ("stop", "milestone", "receipt"):
+            require(
+                payer_program.review_allowed(s, t),
+                "Review prerequisites missing or expired",
+            )
         if op == "approve":
             require(s["phase"] == "Protocol")
             s.update(phase="Reading", approval=population.token(p["ticket"]))
@@ -232,11 +256,15 @@ def change(s, p, actor, role, t, tenant, demo):
             if s["phase"] == "Adjudication" and not pending(s):
                 s["metrics"] = metrics(s)
                 s["phase"] = (
-                    "Decision" if s["metrics"]["threshold_met"] and not demo else "Held"
+                    "Decision"
+                    if s["metrics"]["threshold_met"] and not s["scope"]["synthetic"]
+                    else "Held"
                 )
         elif op == "accept":
             require(
-                s["phase"] == "Decision" and s["metrics"]["threshold_met"] and not demo
+                s["phase"] == "Decision"
+                and s["metrics"]["threshold_met"]
+                and not s["scope"]["synthetic"]
             )
             s.update(
                 phase="Accepted",
@@ -252,6 +280,21 @@ def change(s, p, actor, role, t, tenant, demo):
                     > iq_bridge.signed(s["packet"])["issued"]
                 )
             s["packet"] = packet
+        elif op == "milestone":
+            payer_program.record(s, p["packet"], t)
+        elif op == "receipt":
+            payer_program.reconcile(s, p["packet"], t)
+        elif op == "provider":
+            require(
+                not s["scope"]["synthetic"]
+                and s["phase"] in ("Reading", "Adjudication")
+            )
+            grant = payer_exchange.permit(p["packet"], tenant, s, actor, t)
+            tasks = s.setdefault("provider_tasks", {})
+            key = digest([grant["member"], grant["provider"], grant["patient"]])
+            tasks[key] = payer_exchange.exchange(
+                payer_exchange.client(), grant, tasks.get(key, {}).get("task")
+            )
         elif op == "stop":
             s.update(phase="Stopped", withdrawal=population.token(p["ticket"]))
     audit = s["audit"]
@@ -261,6 +304,13 @@ def change(s, p, actor, role, t, tenant, demo):
         actor=actor,
         day=str(t),
         payload=digest(p),
+        state=digest(
+            {
+                k: v
+                for k, v in s.items()
+                if k not in ("audit", "authorization", "provenance")
+            }
+        ),
         previous=audit[-1]["hash"] if audit else s["id"],
     )
     audit.append(dict(item, hash=digest(item)))
@@ -269,6 +319,8 @@ def change(s, p, actor, role, t, tenant, demo):
 
 def view(s, role, actor, t):
     scope = s["scope"]
+    if not payer_origin.permitted(scope, role, actor):
+        return dict(restricted=True)
     limited = role in (*READERS, "adjudicator")
     result = dict(
         id=s["id"],
@@ -288,6 +340,13 @@ def view(s, role, actor, t):
         v for k, v in s["assigned"].items() if k != role
     ]:
         return dict(result, restricted=True)
+    if s["phase"] not in (
+        "Stopped",
+        "Authorization hold",
+    ) and not payer_program.review_allowed(s, t):
+        result["phase"] = "Program hold"
+        if limited:
+            return result
     if role in READERS and s["phase"] == "Reading":
         result["queue"] = [
             k for k in s["values"] if role not in s["reviews"].get(k, {})
@@ -303,10 +362,16 @@ def view(s, role, actor, t):
         evidence="Awaiting evidence",
         audit=s["audit"][-1]["hash"],
     )
+    result["program"] = payer_program.guidance(s, t)
+    result["roster_verified"] = True
+    result["task_status"] = dict(
+        Counter(v["status"] for v in s.get("provider_tasks", {}).values())
+    )
     if "metrics" in s:
         result.update(report=report(s), scope_hash=digest(report(s)))
     if s.get("packet"):
         try:
+            require(payer_program.review_allowed(s, t))
             result["evidence"] = "Internal packet verified until " + verify(
                 s, s["packet"], t
             )

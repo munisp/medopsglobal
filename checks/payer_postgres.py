@@ -5,9 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
-import jwt, psycopg
+import jwt, psycopg, subprocess, payer_audit
 from cryptography.hazmat.primitives.asymmetric import rsa
-import payer_iq, payer_protocol, payer_study
+import payer_iq, payer_protocol, payer_study, payer_origin
+from cms_v28 import digest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 
@@ -15,7 +16,12 @@ def run(dsn):
     issuer = "https://identity.example.invalid"
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     authority = Ed25519PrivateKey.generate()
+    steward = Ed25519PrivateKey.generate()
     cfg = dict(
+        IQ_MFA_ACR="2",
+        IQ_STEWARD_KEY=base64.b64encode(
+            steward.public_key().public_bytes_raw()
+        ).decode(),
         DATABASE_URL=dsn,
         MODE="deployed",
         OIDC_ISSUER=issuer,
@@ -36,10 +42,11 @@ def run(dsn):
     ):
         app = payer_iq.create_app()
 
-        def call(role, p=None, tenant="pilot", aud="medops-iq", actor=None):
+        def call(role, p=None, tenant="pilot", aud="medops-iq", actor=None, acr="2"):
             token = jwt.encode(
                 dict(
                     iss=issuer,
+                    acr=acr,
                     exp=int(time.time()) + 120,
                     aud=aud,
                     sub=actor or role,
@@ -70,6 +77,26 @@ def run(dsn):
         )
         assert call("sponsor", args).status_code == 422
         today = dt.datetime.now(dt.timezone.utc).date()
+        assert call("sponsor", acr="1").status_code == 403
+        raw = json.dumps(
+            dict(
+                kind="iq-source-v1",
+                tenant="pilot",
+                cohort=digest(cohort),
+                source="training",
+                permitted_use="validation",
+                classification="synthetic",
+                issued=str(today),
+                expires=str(today + dt.timedelta(days=14)),
+            )
+        ).encode()
+        args.update(
+            roster={k: k for k in payer_origin.ROLES},
+            provenance=dict(
+                payload=base64.b64encode(raw).decode(),
+                signature=base64.b64encode(steward.sign(raw)).decode(),
+            ),
+        )
         scope = payer_study.freeze(args, "sponsor", today, "pilot", False)["scope"]
         raw = json.dumps(
             payer_protocol.manifest(scope, today, today + dt.timedelta(days=10))
@@ -89,6 +116,8 @@ def run(dsn):
             dict(
                 action="open",
                 authorization=packet,
+                roster=args["roster"],
+                provenance=args["provenance"],
                 product="Quality",
                 target="DEMO-Q",
                 protocol="demo",
@@ -102,6 +131,76 @@ def run(dsn):
             ).status_code
             == 200
         )
+
+        assert call("reader1").json["studies"][0]["queue"]
+        assert not call("reader1", actor="intruder").json["studies"]
+        assert (
+            call(
+                "reader1",
+                actor="intruder",
+                p=dict(
+                    action="read",
+                    id=s["id"],
+                    revision=2,
+                    label="Gap",
+                    member="M1",
+                    ticket="fixture",
+                ),
+            ).status_code
+            == 403
+        )
+        import payer_portfolio
+
+        def sign(key, value):
+            raw = json.dumps(value).encode()
+            return dict(
+                payload=base64.b64encode(raw).decode(),
+                signature=base64.b64encode(key.sign(raw)).decode(),
+            )
+
+        report = dict(payer_portfolio.training("pilot"), classification="retrospective")
+
+        def portfolio(role, body):
+            token = jwt.encode(
+                dict(
+                    iss=issuer,
+                    sub=role,
+                    acr="2",
+                    exp=int(time.time()) + 120,
+                    aud="medops-iq",
+                    tenant="pilot",
+                    resource_access={"medops-iq": dict(roles=[role])},
+                ),
+                key,
+                algorithm="RS256",
+            )
+            return app.test_client().post(
+                "/portfolio", json=body, headers={"Authorization": "Bearer " + token}
+            )
+
+        post = dict(action="import", packet=sign(steward, report))
+        assert portfolio("reader1", post).status_code == 403
+        assert portfolio("sponsor", post).status_code == 200
+        assert portfolio("sponsor", post).status_code == 409
+        contract = dict(
+            kind="iq-pmpm-v1",
+            tenant="pilot",
+            plan="Example",
+            currency="USD",
+            start="2025-01-01",
+            end="2026-01-01",
+            unit_cents=90,
+        )
+        bill = dict(
+            action="approve",
+            plan="Example",
+            month="2025-12",
+            measure="DEMO-Q",
+            contract=sign(authority, contract),
+        )
+        assert portfolio("sponsor", bill).status_code == 403
+        assert portfolio("compliance", bill).json["total_cents"] == 180000
+        assert portfolio("compliance", bill).status_code == 409
 
         def submit(role):
             return call(
@@ -138,7 +237,44 @@ if __name__ == "__main__":
             psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(name))
         )
         try:
-            run(psycopg.conninfo.make_conninfo(**settings, dbname=name))
+            dsn = psycopg.conninfo.make_conninfo(**settings, dbname=name)
+            run(dsn)
+            before = payer_audit.snapshot(dsn)
+            env = dict(os.environ, PGHOST="127.0.0.1", PGUSER="fixture")
+            dump = subprocess.check_output(
+                ["pg_dump", "-Fc", "--exclude-table-data=logins", name], env=env
+            )
+            restored = name + "_restore"
+            db.execute(
+                psycopg.sql.SQL("CREATE DATABASE {}").format(
+                    psycopg.sql.Identifier(restored)
+                )
+            )
+            try:
+                start = time.monotonic()
+                subprocess.run(
+                    ["pg_restore", "--exit-on-error", "-d", restored],
+                    env=env,
+                    input=dump,
+                    check=True,
+                )
+                after = payer_audit.snapshot(
+                    psycopg.conninfo.make_conninfo(**settings, dbname=restored)
+                )
+                assert after == before
+                print(
+                    "PASS disposable payer restore",
+                    len(after),
+                    "tables",
+                    round(time.monotonic() - start, 3),
+                    "seconds",
+                )
+            finally:
+                db.execute(
+                    psycopg.sql.SQL("DROP DATABASE {}").format(
+                        psycopg.sql.Identifier(restored)
+                    )
+                )
         finally:
             db.execute(
                 psycopg.sql.SQL("DROP DATABASE {}").format(psycopg.sql.Identifier(name))

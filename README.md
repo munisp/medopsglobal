@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Payer release register and clinical validation program](docs/IQ-RELEASE.md)
+
 [Standalone MedOps IQ payer service](docs/IQ-PAYER.md) · [Clinical validation pilot and certification packet](docs/IQ-PILOT.md)
 
 [Medplum FHIR R4 exchange and deployment](docs/MEDPLUM.md)

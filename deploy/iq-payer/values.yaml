@@ -3,3 +3,6 @@ runtimeSecret: ""
 tenant: ""
 contractEnd: ""
 replicas: 2
+
+exchangeSecret: ""
+receiptSecret: ""

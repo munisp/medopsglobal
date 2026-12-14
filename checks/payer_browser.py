@@ -15,6 +15,25 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.set_default_timeout(4500)
     page.on("dialog", lambda d: d.accept())
     page.goto("http://127.0.0.1:" + str(server.server_port))
+    page.click("#portfolio")
+    page.get_by_text("Use sample month").click()
+    page.get_by_text("Model a gap closure program").click()
+    page.get_by_text("Run scenario").click()
+    page.get_by_text("80 estimated closures", exact=False).wait_for()
+    page.get_by_text("Simulation Lab", exact=True).click()
+    page.locator("#labForm button").first.click()
+    page.locator("#labExport").wait_for(timeout=45000)
+    with page.expect_download() as sim:
+        page.locator("#labExport").click()
+    import json
+
+    lab = json.loads(sim.value.path().read_text())
+    assert (
+        lab["synthetic"]
+        and not lab["production_approved"]
+        and len(lab["engines"]) == 10
+    )
+    print("PASS ten simulation engines")
     page.get_by_text("Load training cohort").click()
     page.locator("mark").wait_for()
     page.select_option("#profile select", "director")
@@ -50,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             )
     page.get_by_text("Held", exact=True).wait_for()
     page.select_option("#profile select", "director")
-    page.wait_for_selector("table")
+    page.wait_for_selector("table:visible")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     with page.expect_download() as file:
         page.get_by_text("Download aggregate evidence").click()

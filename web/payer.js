@@ -86,6 +86,61 @@ function display(s) {
       );
   } else if (s.reads === undefined)
     h += "<p>No readings assigned at this stage.</p>";
+  if (s.program) {
+    const upload =
+      '<label>Signed JSON<input type="file" name="packet" accept=".json" required></label>';
+    h +=
+      "<details><summary>Clinical validation and certification · " +
+      s.program.stages.filter((x) => x.result === "verified").length +
+      " / " +
+      s.program.stages.length +
+      " checks</summary><p>" +
+      esc(s.id) +
+      "</p><p>External filing · " +
+      esc(s.program.filing) +
+      '</p><div class="table"><table><thead><tr><th>Evidence</th><th>Owner</th><th>Status</th><th>Expires</th></tr></thead><tbody>' +
+      s.program.stages
+        .map(
+          (x) =>
+            "<tr><td>" +
+            esc(x.stage.replaceAll("_", " ")) +
+            "</td><td>" +
+            esc(x.owner) +
+            "</td><td>" +
+            esc(x.result) +
+            "</td><td>" +
+            esc(x.expires || "—") +
+            "</td></tr>",
+        )
+        .join("") +
+      "</tbody></table></div><p>Next review steps</p><ul>" +
+      s.program.actions
+        .slice(0, 4)
+        .map((x) => "<li>" + esc(x) + "</li>")
+        .join("") +
+      "</ul>";
+    if (
+      !r.synthetic &&
+      role === "compliance" &&
+      !["Stopped", "Authorization hold"].includes(s.phase)
+    ) {
+      h += form("milestone", "Record evidence", upload);
+      if (s.phase === "Accepted")
+        h += form("receipt", "Reconcile external receipt", upload);
+    }
+    h += "</details>";
+    if (Object.keys(s.task_status).length)
+      h += "<p>Provider tasks · " + esc(JSON.stringify(s.task_status)) + "</p>";
+    if (
+      !r.synthetic &&
+      role === "director" &&
+      ["Reading", "Adjudication"].includes(s.phase)
+    )
+      h +=
+        "<details><summary>Provider documentation request</summary><p>The first approval creates a Medplum task. Reuse the signed permission to reconcile status.</p>" +
+        form("provider", "Send or check task", upload) +
+        "</details>";
+  }
   if (s.report) {
     const m = s.report.results;
     if (m.holds.length)
@@ -136,8 +191,11 @@ function display(s) {
     );
   return h + "</article>";
 }
-async function api(body) {
-  const response = await fetch("/studies?page=" + page, {
+function call(path, body) {
+  return api(body, path);
+}
+async function api(body, path) {
+  const response = await fetch(path || "/studies?page=" + page, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
@@ -164,6 +222,19 @@ async function load() {
   const d = await api();
   demo = d.demo;
   role = d.role;
+  $("workspace").hidden = true;
+  $("workspace").replaceChildren();
+  $("tools").innerHTML = ["director", "compliance", "sponsor"].includes(role)
+    ? '<button id="portfolio">Plan analytics</button> <button id="openLab">Simulation Lab</button>'
+    : "";
+  if ($("openLab")) {
+    $("openLab").onclick = () => {
+      $("workspace").hidden = false;
+      window.showSimulation();
+    };
+    $("portfolio").onclick = () => window.showPortfolio(0).catch(fail);
+  }
+
   $("profile").innerHTML = demo
     ? '<select aria-label="Training role">' +
       Object.entries(names)
@@ -204,7 +275,7 @@ async function load() {
             "Freeze cohort",
             '<label>Product<select name="product">' +
               options(["Quality", "Risk"]) +
-              '</select></label><label>Measure or prior category<input name="target" required></label><label>Protocol ID<input name="protocol" required></label><label>Plan cohort<input type="file" name="cohort" required accept=".json"></label><label>Signed intake authorization<input type="file" name="authorization" required accept=".json"></label>',
+              '</select></label><label>Measure or prior category<input name="target" required></label><label>Protocol ID<input name="protocol" required></label><label>Plan cohort<input type="file" name="cohort" required accept=".json"></label><label>Signed data origin<input type="file" name="provenance" required accept=".json"></label><label>Approved roster<input type="file" name="roster" required accept=".json"></label><label>Signed intake authorization<input type="file" name="authorization" required accept=".json"></label>',
           ) +
           "</details>";
   $("studies").innerHTML =
@@ -248,6 +319,7 @@ $("pages").onclick = (e) => {
   }
 };
 document.onsubmit = async (e) => {
+  if (!e.target.dataset.action) return;
   e.preventDefault();
   if (busy) return;
   const f = e.target;
@@ -261,7 +333,13 @@ document.onsubmit = async (e) => {
     return;
   busy = true;
   try {
-    for (const field of ["cohort", "packet", "authorization"])
+    for (const field of [
+      "cohort",
+      "packet",
+      "authorization",
+      "roster",
+      "provenance",
+    ])
       if (p[field]) {
         try {
           p[field] = JSON.parse(await p[field].text());

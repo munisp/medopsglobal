@@ -1,0 +1,524 @@
+{
+  "synthetic": true,
+  "production_approved": false,
+  "scope": "Lab workload is modeled. Loopback measurements exercise the shared MedOps analytics stack, not 10,000 authenticated payer users.",
+  "baseline": {
+    "run": "4e82436270e6b80cbb9464af39ed2b42d7116a80b49898c4186993c920d76b50",
+    "inputs": {
+      "staff": 6,
+      "proposal_bps": 400,
+      "pursuit_cost": 1200,
+      "inflow": 110,
+      "lag": 22,
+      "virtual_users": 10000,
+      "seed": 73,
+      "eligibility_pct": 0,
+      "correction_pct": 0,
+      "defect_bps": 120,
+      "surprise_bps": 26,
+      "posting_bps": 0,
+      "appeal_bps": 5400,
+      "outage_days": 0,
+      "support_pct": 100,
+      "core_down": 180,
+      "analytics_down": 900,
+      "backup_seconds": 120,
+      "restore_seconds": 900,
+      "paths": 10000,
+      "months": 36,
+      "capital": 1500000,
+      "customers": 5,
+      "price": 5000,
+      "leads": 60,
+      "win_bps": 1400,
+      "churn_bps": 180,
+      "slots": 10,
+      "fixed": 90000,
+      "accounts_per_staff": 12,
+      "salary": 9000,
+      "cloud": 250,
+      "inference": 75,
+      "cac": 8000,
+      "setup": 2500,
+      "size": "Enterprise"
+    },
+    "checks": [
+      {
+        "name": "First-pass clean claims",
+        "value": 98.7998408,
+        "target": "\u2265 98%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Preventable denials",
+        "value": 5.6135845,
+        "target": "\u2264 3%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Fail"
+      },
+      {
+        "name": "Payment posting accuracy",
+        "value": 100.0,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Financial reconciliation",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Duplicate postings",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Unauthorized submissions",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Loopback",
+        "status": "Pass"
+      },
+      {
+        "name": "Missed filing deadlines",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial precision",
+        "value": 97.18437573220801,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial recall",
+        "value": 95.21504249716358,
+        "target": "\u2265 95%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Unsupported coding changes",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Agent replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Dashboard p95",
+        "value": null,
+        "target": "< 2000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Prediction p95",
+        "value": null,
+        "target": "< 500 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Event processing",
+        "value": null,
+        "target": "< 5000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Untested"
+      },
+      {
+        "name": "Core availability",
+        "value": 99.99305555555556,
+        "target": "\u2265 99.99%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Analytics availability",
+        "value": 99.96527777777777,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery point",
+        "value": 120,
+        "target": "\u2264 300 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery time",
+        "value": 900,
+        "target": "\u2264 1800 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Audit traceability",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Batch coverage",
+        "status": "Pass"
+      },
+      {
+        "name": "Eligible workflow automation",
+        "value": 99.70011048023032,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      }
+    ],
+    "trials": [],
+    "market": {
+      "members": 10000000,
+      "years": 10,
+      "claims": 1000000000,
+      "claim_chain": "3dc8529fe56abef014deee35d01f43c7514809fedf29e78fe1af4015450b91c7"
+    }
+  },
+  "eligibility_screening": {
+    "run": "b91b243dfb27731e4cc89466763ef8332c63a61a2ed857c09a620102f06503c3",
+    "inputs": {
+      "staff": 6,
+      "proposal_bps": 400,
+      "pursuit_cost": 1200,
+      "inflow": 110,
+      "lag": 22,
+      "virtual_users": 10000,
+      "seed": 73,
+      "eligibility_pct": 100,
+      "correction_pct": 60,
+      "defect_bps": 120,
+      "surprise_bps": 26,
+      "posting_bps": 0,
+      "appeal_bps": 5400,
+      "outage_days": 0,
+      "support_pct": 100,
+      "core_down": 180,
+      "analytics_down": 900,
+      "backup_seconds": 120,
+      "restore_seconds": 900,
+      "paths": 10000,
+      "months": 36,
+      "capital": 1500000,
+      "customers": 5,
+      "price": 5000,
+      "leads": 60,
+      "win_bps": 1400,
+      "churn_bps": 180,
+      "slots": 10,
+      "fixed": 90000,
+      "accounts_per_staff": 12,
+      "salary": 9000,
+      "cloud": 250,
+      "inference": 75,
+      "cac": 8000,
+      "setup": 2500,
+      "size": "Enterprise"
+    },
+    "checks": [
+      {
+        "name": "First-pass clean claims",
+        "value": 98.7998408,
+        "target": "\u2265 98%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Preventable denials",
+        "value": 2.2447414,
+        "target": "\u2264 3%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Payment posting accuracy",
+        "value": 100.0,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Financial reconciliation",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Duplicate postings",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Unauthorized submissions",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Loopback",
+        "status": "Pass"
+      },
+      {
+        "name": "Missed filing deadlines",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Market",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial precision",
+        "value": 95.5203722619453,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Denial recall",
+        "value": 96.16206992603637,
+        "target": "\u2265 95%",
+        "unit": "%",
+        "scope": "Holdout",
+        "status": "Pass"
+      },
+      {
+        "name": "Unsupported coding changes",
+        "value": 0,
+        "target": "= 0",
+        "unit": "",
+        "scope": "Agent replay",
+        "status": "Pass"
+      },
+      {
+        "name": "Dashboard p95",
+        "value": 1751.3,
+        "target": "< 2000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Prediction p95",
+        "value": 207.33,
+        "target": "< 500 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Event processing",
+        "value": 1007.8,
+        "target": "< 5000 ms",
+        "unit": " ms",
+        "scope": "Worst loopback trial",
+        "status": "Pass"
+      },
+      {
+        "name": "Core availability",
+        "value": 99.99305555555556,
+        "target": "\u2265 99.99%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Analytics availability",
+        "value": 99.96527777777777,
+        "target": "\u2265 99.95%",
+        "unit": "%",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery point",
+        "value": 120,
+        "target": "\u2264 300 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Recovery time",
+        "value": 900,
+        "target": "\u2264 1800 s",
+        "unit": " s",
+        "scope": "Scenario clock",
+        "status": "Pass"
+      },
+      {
+        "name": "Audit traceability",
+        "value": 100.0,
+        "target": "= 100%",
+        "unit": "%",
+        "scope": "Batch coverage",
+        "status": "Pass"
+      },
+      {
+        "name": "Eligible workflow automation",
+        "value": 99.90001286762642,
+        "target": "\u2265 90%",
+        "unit": "%",
+        "scope": "Market",
+        "status": "Pass"
+      }
+    ],
+    "trials": [
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 1007.8,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.211,
+          "errors": 0,
+          "p95_ms": 199.01,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.164,
+          "errors": 0,
+          "p95_ms": 99.29,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.366,
+          "errors": 0,
+          "p95_ms": 1751.3,
+          "target_ms": 2000,
+          "passed": true
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 931.8,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.207,
+          "errors": 0,
+          "p95_ms": 191.68,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.125,
+          "errors": 0,
+          "p95_ms": 83.82,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 1.914,
+          "errors": 0,
+          "p95_ms": 1603.88,
+          "target_ms": 2000,
+          "passed": true
+        }
+      },
+      {
+        "environment": "loopback synthetic single tenant",
+        "event_ms": 956.8,
+        "event_passed": true,
+        "predict50": {
+          "clients": 50,
+          "seconds": 0.22,
+          "errors": 0,
+          "p95_ms": 207.33,
+          "target_ms": 500,
+          "passed": true
+        },
+        "dashboard250": {
+          "clients": 250,
+          "seconds": 0.118,
+          "errors": 0,
+          "p95_ms": 80.99,
+          "target_ms": 2000,
+          "passed": true
+        },
+        "dashboard5000": {
+          "clients": 5000,
+          "seconds": 2.175,
+          "errors": 0,
+          "p95_ms": 1661.32,
+          "target_ms": 2000,
+          "passed": true
+        }
+      }
+    ],
+    "market": {
+      "members": 10000000,
+      "years": 10,
+      "claims": 1000000000,
+      "claim_chain": "ac035a8f1982980796795d1d3cd1898718d90353a0eb488f581267d9e7f37b9c"
+    }
+  },
+  "batch": {
+    "classification": "synthetic",
+    "input": "f8fd3b2613efe607f322ce3160d68992a5e919565e7b199d50af52668e5a470d",
+    "kind": "iq-month-v1",
+    "measure": "DEMO-Q",
+    "month": "2025-12",
+    "plan": "Sample-Plan",
+    "tenant": "training",
+    "totals": {
+      "allowed_cents": 434989000000,
+      "current_raf": 108494240000,
+      "eligible": 8000000,
+      "excluded": 727272,
+      "gaps": 1818182,
+      "members": 10000000,
+      "met": 5454546,
+      "paid_cents": 349991000000,
+      "prior_raf": 101994360000
+    },
+    "version": "demo"
+  },
+  "payer_drill": {
+    "tables_compared": 8,
+    "database": "Disposable PostgreSQL",
+    "live_identity": false,
+    "live_Medplum": false
+  }
+}

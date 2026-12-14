@@ -4,6 +4,7 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import payer_iq as service, payer_study as study, iq_bridge, iq_qualification
 from cms_v28 import digest
+import payer_origin
 
 
 def cohort(n=300):
@@ -33,6 +34,35 @@ class Protocol(unittest.TestCase):
         self.addCleanup(env.stop)
         self.day = dt.date(2026, 12, 1)
         self.plan = cohort()
+        steward = Ed25519PrivateKey.generate()
+        os.environ["IQ_STEWARD_KEY"] = base64.b64encode(
+            steward.public_key().public_bytes_raw()
+        ).decode()
+
+        def attest(classification):
+            raw = json.dumps(
+                dict(
+                    kind="iq-source-v1",
+                    tenant="site",
+                    cohort=digest(self.plan),
+                    classification=classification,
+                    permitted_use="validation",
+                    source="fixture",
+                    issued=str(self.day),
+                    expires="2027-01-01",
+                )
+            ).encode()
+            return dict(
+                payload=base64.b64encode(raw).decode(),
+                signature=base64.b64encode(steward.sign(raw)).decode(),
+            )
+
+        self.attest = attest
+        self.grant = dict(
+            roster={k: k for k in payer_origin.ROLES},
+            provenance=attest("retrospective"),
+        )
+
         self.s = None
         self.act(
             "open",
@@ -41,7 +71,44 @@ class Protocol(unittest.TestCase):
             product="Quality",
             target="DEMO-Q",
             protocol="fixture",
+            **self.grant,
         )
+
+        for stage in ("protocol", "permitted_use", "licensing", "security", "recovery"):
+            self.milestone(stage, 1, "verified")
+
+    def milestone(self, stage, seq, status):
+        raw = json.dumps(
+            dict(
+                kind="iq-program-v1",
+                study=self.s["id"],
+                tenant="site",
+                image=os.environ["IMAGE"],
+                stage=stage,
+                sequence=seq,
+                artifact=digest([stage, seq]),
+                result=status,
+                issued=str(self.day),
+                expires="2027-01-01",
+            )
+        ).encode()
+        self.act(
+            "milestone",
+            "compliance",
+            packet=dict(
+                payload=base64.b64encode(raw).decode(),
+                signature=base64.b64encode(self.key.sign(raw)).decode(),
+            ),
+        )
+
+    def test_suspended_license_hides_work(self):
+        self.act("approve", "director", ticket="p")
+        self.milestone("licensing", 2, "withdrawn")
+        v = study.view(self.s, "reader1", "reader1", self.day)
+        self.assertEqual(v["phase"], "Program hold")
+        self.assertNotIn("queue", v)
+        with self.assertRaises(ValueError):
+            self.act("read", "reader1", member="M1", ticket="r", label="Gap")
 
     def act(self, action, role, user=None, **kwargs):
         self.s = study.change(
@@ -67,6 +134,33 @@ class Protocol(unittest.TestCase):
                 )
         self.assertEqual(self.s["phase"], "Adjudication")
         self.assertEqual(study.pending(self.s), ["M1"])
+
+    def test_roster_enforced_before_first_read(self):
+        self.act("approve", "director", ticket="P")
+        self.assertEqual(
+            study.view(self.s, "reader1", "other", self.day), dict(restricted=True)
+        )
+        with self.assertRaises(ValueError):
+            self.act("read", "reader1", "other", member="M0", label="Met", ticket="x")
+        self.assertIn("queue", study.view(self.s, "reader1", "reader1", self.day))
+
+    def test_synthetic_holds_in_deployed_mode(self):
+        self.s = None
+        self.act(
+            "open",
+            "sponsor",
+            cohort=self.plan,
+            product="Quality",
+            target="DEMO-Q",
+            protocol="fixture",
+            roster=self.grant["roster"],
+            provenance=self.attest("synthetic"),
+        )
+        self.assertTrue(self.s["scope"]["synthetic"])
+        self.review()
+        self.act("resolve", "adjudicator", member="M1", label="Met", ticket="R")
+        self.assertTrue(self.s["metrics"]["threshold_met"])
+        self.assertEqual(self.s["phase"], "Held")
 
     def test_separation(self):
         with self.assertRaises(ValueError):
@@ -155,11 +249,13 @@ class Protocol(unittest.TestCase):
             payload=base64.b64encode(raw).decode(),
             signature=base64.b64encode(self.key.sign(raw)).decode(),
         )
-        payer_protocol.verify(scope, packet, self.day)
+        payer_protocol.verify(scope, packet, self.day, self.grant["provenance"])
         with self.assertRaises(ValueError):
-            payer_protocol.verify(scope, packet, end)
+            payer_protocol.verify(scope, packet, end, self.grant["provenance"])
         with self.assertRaises(ValueError):
-            payer_protocol.verify(dict(scope, tenant="other"), packet, self.day)
+            payer_protocol.verify(
+                dict(scope, tenant="other"), packet, self.day, self.grant["provenance"]
+            )
 
     def test_no_reference_for_exclusions(self):
         s = self.s
@@ -176,7 +272,13 @@ class Protocol(unittest.TestCase):
 
     def test_risk(self):
         s = study.freeze(
-            dict(cohort=self.plan, product="Risk", target="A", protocol="demo"),
+            dict(
+                cohort=self.plan,
+                product="Risk",
+                target="A",
+                protocol="demo",
+                **self.grant,
+            ),
             "s",
             self.day,
             "site",
