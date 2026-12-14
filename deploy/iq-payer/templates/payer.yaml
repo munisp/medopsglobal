@@ -1,3 +1,6 @@
+{{- if .Values.regionalRole }}
+{{- if or (not (has .Values.regionalRole (list "primary" "standby"))) (not .Values.hardened) (lt (int .Values.replicas) 3) (not .Values.site) (not .Values.peerSite) (eq .Values.site .Values.peerSite) .Values.batch.enabled .Values.feed.enabled }}{{ fail "Regional mode requires separate hardened sites and independently managed jobs" }}{{ end }}
+{{- end }}
 {{- if not (regexMatch "^.+@sha256:[0-9a-f]{64}$" .Values.image) }}{{ fail "Use a digest-pinned image" }}{{ end }}
 {{- if not (regexMatch "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" .Values.contractEnd) }}{{ fail "Set the payer contract expiration" }}{{ end }}
 apiVersion: apps/v1
@@ -8,7 +11,7 @@ spec:
   minReadySeconds: 10
   strategy:
     rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
-  replicas: {{ .Values.replicas }}
+  replicas: {{ ternary 0 .Values.replicas (eq .Values.regionalRole "standby") }}
   selector:
     matchLabels: {app: {{ .Release.Name }}}
   template:
@@ -17,13 +20,18 @@ spec:
     spec:
       {{- if .Values.hardened }}
       topologySpreadConstraints:
+        {{- if not .Values.regionalRole }}
         - maxSkew: 1
           minDomains: 3
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels: {app: {{ .Release.Name }}}
+        {{- end }}
         - maxSkew: 1
+          {{- if .Values.regionalRole }}
+          minDomains: 3
+          {{- end }}
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           labelSelector:

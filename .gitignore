@@ -19,3 +19,9 @@ mobile/GoogleService-Info.plist
 *.p8
 *.p12
 *.jks
+
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+crash.log

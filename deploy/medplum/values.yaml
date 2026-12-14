@@ -1,0 +1,5 @@
+baseURL: ""
+appURL: ""
+runtimeSecret: ""
+binaryClaim: ""
+gatewayNamespace: apisix

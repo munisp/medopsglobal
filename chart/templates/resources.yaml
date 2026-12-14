@@ -76,6 +76,14 @@ spec:
             - secretRef: {name: {{ $mp.clientSecret | quote }}}
             {{- end }}
           env:
+            {{- if and $.Values.companyTenant (has $role (list "api" "worker")) }}
+            - {name: MEDOPS_COMPANY_TENANT, value: {{ $.Values.companyTenant | quote }}}
+            {{- end }}
+            {{- if and $.Values.prospectClaim (eq $role "worker") }}
+            {{- if not $.Values.companyTenant }}{{ fail "Set companyTenant for signed feed" }}{{ end }}
+            - {name: MEDOPS_PROSPECT_FEED, value: /prospects/current.json}
+            - {name: MEDOPS_PROSPECT_KEY, value: {{ required "Provide Ed25519 public key" $.Values.prospectPublicKey | quote }}}
+            {{- end }}
             {{- if $exchange }}
             - {name: MEDOPS_INTEROP_CONFIG, value: /etc/medops/interop/route.json}
             - {name: MEDOPS_INTEROP_DIGEST, value: {{ $mp.configDigest | quote }}}
@@ -159,6 +167,9 @@ spec:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1536Mi}
           volumeMounts:
+            {{- if and $.Values.prospectClaim (eq $role "worker") }}
+            - {name: prospects, mountPath: /prospects, readOnly: true}
+            {{- end }}
             {{- if $exchange }}
             - {name: route, mountPath: /etc/medops/interop, readOnly: true}
             {{- if and (eq $role "interop") $mp.smartKeySecret }}
@@ -209,6 +220,10 @@ spec:
           command: ["python","worker.py","serve"]
           {{- end }}
       volumes:
+        {{- if and $.Values.prospectClaim (eq $role "worker") }}
+        - name: prospects
+          persistentVolumeClaim: {claimName: {{ $.Values.prospectClaim | quote }}, readOnly: true}
+        {{- end }}
         {{- if $exchange }}
         - name: route
           configMap: {name: {{ $mp.configMap | quote }}}

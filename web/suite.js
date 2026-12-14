@@ -87,6 +87,11 @@ Object.assign(cfg.forms,{
  plan_load:['Import plan cohort',packet],
  plan_review:['Approve plan inputs',...review],
  plan_follow:['Record follow-up','member|Member key','result|Status|Assigned/Retrieved/Unable/Reviewed/Do not contact','ticket|Record reference'],
+ lead_import:['Import organizations','owner|Account owner','packet|Approved organization list (JSON)|long'],
+ lead_deal:['Price opportunity','monthly|Proposed monthly USD|number','close|Expected close|date','ticket|Proposal reference'],
+ lead_check:['Add onboarding evidence','step|Check|Contract/Privacy/Identity/Integration/Recovery/Acceptance','ticket|Evidence reference','expires|Valid until|date'],
+ lead_verify:['Verify onboarding evidence','step|Check|Contract/Privacy/Identity/Integration/Recovery/Acceptance','ticket|Matching evidence reference'],
+ lead_demo:['Generate synthetic demo'],
  lead_add:['Add target account','company|Organization','track|Audience|'+tracks.join('/'),'owner|Account owner'],
  lead_step:['Update pipeline','stage|Stage|'+stages.join('/'),'due|Next review date (ignored on close)|date','ticket|Activity reference']
 })
@@ -99,7 +104,7 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- dashboard.layout(tab,['Insights','Advisor',...(state.experience.admin?["Command","Lab","RevenueOps"]:[]),'Alerts',...(state.experience.admin?['Sharing']:[]),...(state.suite.pathways?['Map']:[]),'Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'].filter(n=>n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
+ dashboard.layout(tab,['Insights','Advisor',...(state.experience.admin?["Command","Lab","RevenueOps"]:[]),'Alerts',...(state.experience.admin?['Sharing']:[]),...(state.suite.pathways?['Map']:[]),...(state.suite.executive?['Executive']:[]),'Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'] .filter(n=>n==='Outreach'?!!state.suite.outreach:n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
  const s=state.suite
  const practice=s.practice
  if(practice.brand){
@@ -204,10 +209,30 @@ const view=window.productsView=()=>{
      html+=[...d.queue].sort((a,b)=>b.amount[model]-a.amount[model]).map(m=>row(m.member+' · '+m.state,m.provider+' · '+usd(m.amount[model])+' estimated · '+(m.not_seen?'No visit recorded':'Seen')+' · Prior categories to review '+(m.recapture.join(', ')||'none')+' · Historical event rate '+(m.event_rate==null?'unknown':m.event_rate+'%')+' · Experimental next-event estimate '+(m.estimate==null?'insufficient history':m.estimate+'% across '+m.training+' prior observations'),'',m.state==='Do not contact'?'Suppressed':'')+more('Quality review priorities',m.priority)+(m.evidence?more('Linked reviews',m.evidence):'')).join('')||empty
    }
  }
+ if(tab==='Executive'&&s.executive){
+   const x=s.executive
+   section('Executive dashboard','Internal workspace only. Pipeline is proposed monthly value. Financial results use the latest recorded period.')
+   html+=metrics({'Qualified accounts':x.qualified,'Open monthly pipeline':usd(x.open_monthly),'Past close date':x.overdue,'Onboarding holds':x.onboarding_holds})
+   html+=x.finance?metrics({'Month':x.finance.period,'Recognized revenue':usd(x.finance.revenue),'Delivery cost':usd(x.finance.cost),'Profit':usd(x.finance.profit)}):'<p>No monthly financial results recorded.</p>'
+   section('Operations and infrastructure','Effective mode · '+x.mode+' · '+x.issues.length+' open issues')
+   html+=x.checks.map(c=>row(c.label,c.observed+' · target '+c.target,'',c.status)).join('')+more('Operating holds',x.issues)
+   section('Compliance and onboarding','Payer verification · '+x.payer)
+   html+=more('Outstanding workspace checks',x.practice_missing)
+ }
  if(tab==='Outreach'&&s.outreach){
-   section('Business development','Use business information only. Review drafts manually. No email, LinkedIn message or patient contact is sent.',btn('lead_add'))
-   html+=metrics({'Accounts':s.outreach.length,'Due':s.outreach.filter(l=>l.due_now).length,'Pilots':s.outreach.filter(l=>l.stage==='Pilot').length,'Renewals':s.outreach.filter(l=>l.stage==='Renewed').length})
-   html+=[...s.outreach].sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')).map(l=>row(l.company+' · '+l.stage,l.track+' · '+l.owner+(l.due?' · '+l.due:''),l.due?btn('lead_step',l.id):'',l.due_now?'Review due':'')+(l.draft?more('Draft introduction',l.draft):'')+more('Activity',l.history)).join('')||empty
+   section('Business development','Business information only. Outreach requires human review. No messages are sent.',btn('lead_import')+btn('lead_add'))
+   html+=metrics({'Accounts':s.outreach.length,'Review due':s.outreach.filter(l=>l.due_now).length,'Qualified':s.executive.qualified,'Open monthly':usd(s.executive.open_monthly)})
+   if(s.executive.last_import)html+=more('Latest import',s.executive.last_import)
+   for(const l of [...s.outreach].sort((a,b)=>(a.due||'z').localeCompare(b.due||'z')||(b.score||0)-(a.score||0))){
+      const tools=l.due?btn('lead_step',l.id)+btn('lead_demo',l.id)+(['Research','Contacted','Discovery','Scoped'].includes(l.stage)?btn('lead_deal',l.id):'')+(l.deal?btn('lead_check',l.id)+btn('lead_verify',l.id):''):''
+      html+=row(l.company+' · '+l.stage,[l.track,l.owner,l.due,l.score===undefined?'Unscored':'Fit '+l.score+'/100',l.deal?usd(l.deal.monthly)+'/month':''].filter(Boolean).join(' · '),tools,l.due_now?'Review due':'')
+      if(l.deal)html+=more('Onboarding and evidence',{missing:l.pending,records:l.evidence||[],proposal:l.deal})
+      if(l.demo)html+=more('Synthetic demonstration · no customer data',l.demo)
+      if(l.profile)html+=more('Qualification inputs',l.profile)
+      if(l.draft)html+=more('Draft introduction',l.draft)
+      html+=more('Activity',l.history)
+   }
+   if(!s.outreach.length)html+=empty
  }
 
  if(tab==='Practice'&&practice.steps){
@@ -406,7 +431,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['profile_add','episode_add','visit_add','pi_import','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['lead_import','profile_add','episode_add','visit_add','pi_import','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

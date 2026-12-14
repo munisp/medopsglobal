@@ -1,0 +1,110 @@
+{{- range $url := list .Values.baseURL .Values.appURL }}
+{{- if not (regexMatch "^https://[A-Za-z0-9.-]+/$" $url) }}{{ fail "Use HTTPS origins with a trailing slash" }}{{ end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: {{ .Release.Name }}}
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: {{ .Release.Name }}}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          minDomains: 3
+          maxSkew: 1
+          labelSelector:
+            matchLabels: {app: {{ .Release.Name }}}
+      containers:
+        - name: fhir
+          image: medplum/medplum-server:5.2.19@sha256:cf7c1f9aaa997f4bcdbf190e49b36966565b68e3bf95d699c0e3a6d19821d89d
+          args: ["env"]
+          ports: [{containerPort: 8103}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: "2", memory: 3Gi}
+          startupProbe:
+            httpGet: {path: /healthcheck, port: 8103}
+            failureThreshold: 60
+            periodSeconds: 5
+          readinessProbe:
+            httpGet: {path: /healthcheck, port: 8103}
+          env:
+            - {name: MEDPLUM_BASE_URL, value: {{ .Values.baseURL | quote }}}
+            - {name: MEDPLUM_APP_BASE_URL, value: {{ .Values.appURL | quote }}}
+            - {name: MEDPLUM_PORT, value: "8103"}
+            - {name: MEDPLUM_STORAGE_BASE_URL, value: {{ printf "%sstorage/" .Values.baseURL | quote }}}
+            - {name: MEDPLUM_BINARY_STORAGE, value: "file:/binary/"}
+            {{- range $key := list "DATABASE_HOST" "DATABASE_PORT" "DATABASE_DBNAME" "DATABASE_USERNAME" "DATABASE_PASSWORD" "REDIS_HOST" "REDIS_PORT" "REDIS_PASSWORD" "SUPPORT_EMAIL" "DEFAULT_SUPER_ADMIN_CLIENT_ID" "DEFAULT_SUPER_ADMIN_CLIENT_SECRET" "DEFAULT_SUPER_ADMIN_PASSWORD" }}
+            - name: MEDPLUM_{{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ required "Dedicated runtime secret required" $.Values.runtimeSecret | quote }}, key: MEDPLUM_{{ $key }}}
+            {{- end }}
+          volumeMounts:
+            - {name: storage, mountPath: /binary}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: storage
+          persistentVolumeClaim: {claimName: {{ required "Encrypted RWX storage required" .Values.binaryClaim | quote }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ .Release.Name }}}
+spec:
+  selector: {app: {{ .Release.Name }}}
+  ports: [{port: 8103, targetPort: 8103}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: {{ .Release.Name }}}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: {{ .Release.Name }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ .Release.Name }}}
+spec:
+  podSelector:
+    matchLabels: {app: {{ .Release.Name }}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ required "Gateway namespace required" .Values.gatewayNamespace | quote }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: apisix}
+      ports: [{port: 8103}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- range $service, $port := dict "postgres" 5432 "redis" 6379 }}
+    - to:
+        - podSelector:
+            matchLabels: {medplum-backend: {{ $service }}}
+      ports: [{port: {{ $port }}}]
+    {{- end }}

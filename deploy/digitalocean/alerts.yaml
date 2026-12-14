@@ -1,0 +1,9 @@
+groups:
+  - name: medops-pair
+    rules:
+      - alert: MedOpsRegionalPosture
+        expr: (medops_iq_pair_healthy == 0) or (time() - medops_iq_pair_verified_seconds > 180) or absent(medops_iq_pair_verified_seconds)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "MedOps IQ regional posture failed or has gone stale. Check both sites before changing any writer."

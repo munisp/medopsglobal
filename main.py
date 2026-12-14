@@ -214,6 +214,12 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
                 raise ValueError("Another update arrived. Refresh and retry.")
             prior_alerts = experience.alert_keys(s)
             if action == "tick":
+                imported=False
+                if issuer and tenant==os.getenv("MEDOPS_COMPANY_TENANT"):
+                    try:
+                        imported=outreach.intake(s,tenant,today())
+                    except Exception:
+                        app.logger.error("Organization batch held. Check authorization, signature, scope and sequence.")
                 reconciled = billing.reconcile(q, s, tenant, today())
                 tripped = (
                     autonomy.assess(q, tenant, s, str(today()), int(time.time()))
@@ -228,6 +234,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
                 )
                 if (
                     not d.tick(s, today())
+                    and not imported
                     and not reconciled
                     and not followed
                     and not tripped
@@ -637,6 +644,8 @@ def api():
                 or (op == "map_region" and "Risk" not in enabled)
             ):
                 abort(403)
+            if issuer and op in outreach.ACTIONS and tenant!=os.getenv("MEDOPS_COMPANY_TENANT"):
+                abort(403)
             if op in regulatory.ACTIONS:
                 required = (
                     "filing_reviewer"
@@ -763,7 +772,9 @@ def api():
                     chart.pop("shadow", None)
                     chart["plan_reviews"] = cases.get(chart["id"], [])
                 suite_data["intelligence"] = charts
-            view["suite"]["outreach"] = outreach.dashboard(s, today())
+            if not issuer or tenant==os.getenv("MEDOPS_COMPANY_TENANT"):
+                suite_data["outreach"]=outreach.dashboard(s,today())
+                suite_data["executive"]=outreach.executive(s,today(),suite_data["supervisor"],suite_data["certification"])
         if "admin" not in roles:
             practice = view["suite"]["practice"]
             view["suite"]["practice"] = {

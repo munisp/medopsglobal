@@ -1,4 +1,4 @@
-{{- if .Values.hardened }}
+{{- if and .Values.hardened (ne .Values.regionalRole "standby") }}
 {{- if lt (int .Values.replicas) 3 }}{{ fail "Hardened mode requires three or more replicas" }}{{ end }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
