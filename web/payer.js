@@ -281,6 +281,10 @@ async function load() {
     ? '<button id="portfolio">Plan analytics</button> <button id="openLab">Simulation Lab</button>'
     : "";
   if ($("openLab")) {
+    const start = document.createElement("button");
+    start.textContent = "Try a risk evaluation";
+    start.onclick = riskStart;
+    $("tools").prepend(start);
     $("openLab").onclick = () => {
       $("workspace").hidden = false;
       window.showSimulation();
@@ -321,7 +325,12 @@ async function load() {
     role !== "sponsor"
       ? ""
       : demo
-        ? form("open", "Load training cohort", "")
+        ? form("open", "Load training cohort", "") +
+          form(
+            "open",
+            "Open fictional risk study",
+            '<input type="hidden" name="product" value="Risk">',
+          )
         : "<details><summary>Start a validation study</summary><p>Use an approved pseudonymous plan cohort. Minimum 300 records and 50 per reference class. Agreement and per-class precision and recall lower bounds must reach 90%. Any unresolved outcome blocks acceptance.</p>" +
           form(
             "open",
@@ -492,3 +501,100 @@ document.onsubmit = async (e) => {
   }
 };
 load().catch(fail);
+
+function riskStart() {
+  const panel = $("workspace");
+  panel.hidden = false;
+  panel.innerHTML =
+    '<article><h2>Independent risk review</h2><p>Use fictional cases to see what an evaluation could reveal. No member data needed. Reviewers and outcomes are simulated. All numbers below are assumptions.</p><form id="riskPlan">' +
+    [
+      ["cases", "Charts (300–1,000)", 300, 300, 1000],
+      ["minutes", "Current minutes per chart", 15, 1, 240],
+      ["assisted", "Assisted minutes per chart", 12, 1, 240],
+      ["rate", "Loaded hourly cost ($)", 65, 1, 1000],
+      ["fee", "Evaluation cost ($)", 25000, 0, 1000000],
+    ]
+      .map(
+        ([name, label, v, min, max]) =>
+          "<label>" +
+          label +
+          '<input name="' +
+          name +
+          '" type="number" required min="' +
+          min +
+          '" max="' +
+          max +
+          '" value="' +
+          v +
+          '"></label>',
+      )
+      .join("") +
+    '<button>Compare scenarios</button></form><section id="illustration" aria-live="polite"></section></article>';
+  const f = $("riskPlan");
+  let sequence = 0;
+  f.oninput = () => {
+    sequence++;
+    $("illustration").textContent = "Inputs changed. Compare again.";
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const id = ++sequence;
+    const out = $("illustration");
+    out.textContent = "Computing fictional scenario…";
+    try {
+      const inputs = Object.fromEntries(
+        [...new FormData(f)].map(([k, v]) => [k, Number(v)]),
+      );
+      const r = await api(inputs, "/risk-preview");
+      if (id !== sequence || !out.isConnected) return;
+      const money = (r.net_labor_cents / 100).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+      });
+      out.innerHTML =
+        "<h3>Fictional comparison · no release authority</h3><dl>" +
+        [
+          ["Cases compared", r.inputs.cases],
+          ["Errors corrected", r.corrected],
+          ["New errors", r.introduced],
+          ["Both incorrect", r.both_wrong],
+          ["Minutes saved", r.comparison.minutes_difference],
+          ["Labor value less fee", money],
+        ]
+          .map(
+            ([name, v]) =>
+              "<div><dt>" + name + "</dt><dd>" + esc(v) + "</dd></div>",
+          )
+          .join("") +
+        "</dl><p>Corrections and new errors use invented labels. Labor value excludes implementation, adjudication and other overhead. No payment uplift is assumed.</p><h3>Next steps for the sponsor</h3><ol>" +
+        r.next_steps.map((x) => "<li>" + esc(x) + "</li>").join("") +
+        '</ol><button id="brief">Download executive brief</button>';
+      $("brief").onclick = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob(
+            [
+              "MedOps IQ | Independent review planning\n" +
+                r.notice +
+                "\n\n" +
+                f.innerText +
+                "\n" +
+                Object.entries(inputs)
+                  .map(([k, v]) => k + " = " + v)
+                  .join("\n") +
+                "\n\n" +
+                out.innerText.split("Download executive brief")[0],
+            ],
+            { type: "text/plain" },
+          ),
+        );
+        a.download = "MedOps-IQ-fictional-review.txt";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      };
+    } catch (e) {
+      out.textContent = e.message;
+    }
+  };
+  f.requestSubmit();
+}

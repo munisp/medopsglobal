@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Review center, EHR coverage and the independent risk evaluation](docs/REVIEW-CENTER.md)
+
 [Company setup and first 90 days](docs/COMPANY.md) · [Regional deployment and recovery](deploy/digitalocean/README.md)
 
 [Launch workstreams and external access checklist](docs/IQ-LAUNCH.md)

@@ -4,6 +4,7 @@ from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
 import pop_review, command_center, simulation_lab, revenue_api, medplum_sync
+import health_ops, ehr_network, review_examples
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -284,6 +285,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
                 elif action in population.ACTIONS:
                     population.apply(s, action, p, actor, bool(issuer), today())
                     p = dict(id=action)
+                elif action in health_ops.ACTIONS:
+                    p = dict(id=health_ops.apply(s, action, p, actor, today()))
                 elif action in outreach.ACTIONS:
                     outreach.apply(s, action, p, actor, today())
                     p = dict(id=action)
@@ -589,6 +592,7 @@ def api():
                 | chart_intelligence.ACTIONS
                 | population.ACTIONS
                 | outreach.ACTIONS
+                | health_ops.ACTIONS
                 or data["action"] in d.admin
                 or data["action"] in suite.ADMIN
                 or data["action"] in autonomy.ACTIONS
@@ -710,6 +714,15 @@ def api():
                     return {
                         "error": "Review FHIR endpoint, document and patient match"
                     }, 422
+            if op in health_ops.ACTIONS:
+                current, _ = change(tenant, actor)
+                if not health_ops.permitted(current,op,data["fields"],enabled):
+                    abort(403)
+                if op=="review_probe":
+                    try:
+                        data["fields"]["_external"]=ehr_network.discover(tenant,data["fields"]["id"])
+                    except (KeyError,ValueError,TypeError,AttributeError,requests.RequestException,RecursionError):
+                        return {"error":"Verify FHIR tenant, configuration, access and server capabilities"},422
             if data["action"] == "connector":
                 if "admin" not in roles:
                     abort(403)
@@ -733,12 +746,19 @@ def api():
             ]
         s, n = change(tenant, actor, *args, roles=roles)
         view = display(s, tenant)
+        branding=health_ops.active_brand(s,today())
+        if branding and "Revenue" in enabled:
+            view["suite"]["practice"].update(brand=branding["brand"],color=branding["accent"])
         if "admin" in roles:
             view["suite"]["certification"] = certification.status(s, tenant)
             view["suite"]["iq"] = iq_bridge.dashboard(
                 s, tenant, today(), view["suite"]["certification"]
             )
             suite_data = view["suite"]
+            suite_data["review_runs"]=health_ops.visible(s,enabled)
+            suite_data["review_examples"]={k:v for k,v in review_examples.examples().items() if health_ops.PRODUCTS[k] in enabled}
+            if "Revenue" in enabled:
+                suite_data["ehr_routes"]=ehr_network.aliases()
             iq = suite_data["iq"]
             for card in iq["cards"]:
                 card["included"] = card["name"] in enabled

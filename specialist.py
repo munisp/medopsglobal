@@ -57,41 +57,14 @@ def tasks(s, t):
 
 
 def connections(tenant):
-    from urllib.parse import urlsplit
-
-    result = {}
-    if tenant and tenant == os.getenv("FHIR_TENANT"):
-        for name in (
-            "Default",
-            "Epic",
-            "Oracle",
-            "athenahealth",
-            "WebPT",
-            "Medplum",
-            "Other",
-        ):
-            prefix = "FHIR_" if name == "Default" else "FHIR_" + name.upper() + "_"
-            base = os.getenv(prefix + "URL", "")
-            parsed = urlsplit(base)
-            if (
-                parsed.scheme == "https"
-                and parsed.hostname
-                and not (
-                    parsed.username
-                    or parsed.password
-                    or parsed.query
-                    or parsed.fragment
-                )
-                and os.getenv(prefix + "TOKEN")
-            ):
-                result[name] = prefix
-    return result
+    from ehr_network import routes
+    return routes(tenant)
 
 
 def fetch(p, tenant=None):
     prefix = connections(tenant)[p["connection"]] if p.get("connection") else "FHIR_"
     code = p["source"]
-    if not re.fullmatch(r"[A-Za-z0-9.-]{1,64}", code):
+    if code in (".","..") or not re.fullmatch(r"[A-Za-z0-9.-]{1,64}", code):
         raise ValueError("Invalid resource id")
     res = requests.get(
         os.environ[prefix + "URL"].rstrip("/") + "/ExplanationOfBenefit/" + code,

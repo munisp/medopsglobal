@@ -351,6 +351,12 @@ with sync_playwright() as p:
                     assert artifact["report"]["product"] == product
                     act("rq_receipt", artifact["approval"]["digest"], "RECEIPT")
                     page.wait_for_selector("text=Receipt recorded")
+                tab("Reviews")
+                page.locator('[data-op="review_run"][data-key="Budget"]').click()
+                page.locator("dialog[open] .primary").click()
+                with page.expect_download() as summary:
+                    page.locator('[data-op="review_export"]').first.click()
+                assert json.loads(summary.value.path().read_text())["result"]["headroom_cents"] == 15000
                 tab("Outreach")
                 act("lead_add", "Demo Clinic", "Practice", "Test")
                 act("lead_step", "Contacted", "2099-01-01", "Intro")

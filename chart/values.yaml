@@ -48,3 +48,5 @@ medplum:
 companyTenant: ""
 prospectClaim: ""
 prospectPublicKey: ""
+
+ehrRouteSecret: ""

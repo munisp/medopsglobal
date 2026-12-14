@@ -15,6 +15,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.set_default_timeout(4500)
     page.on("dialog", lambda d: d.accept())
     page.goto("http://127.0.0.1:" + str(server.server_port))
+    page.get_by_text("Try a risk evaluation").click()
+    with page.expect_download() as brief:
+        page.locator("#brief").click()
+    assert "New errors" in brief.value.path().read_text()
+    page.locator("#riskPlan input[name=minutes]").fill("10")
+    assert not page.locator("#brief").count()
     page.click("#portfolio")
     page.get_by_text("Use sample month").click()
     page.locator('[data-category="finance"]').first.wait_for()

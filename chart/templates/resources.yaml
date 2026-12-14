@@ -66,6 +66,9 @@ spec:
             capabilities: {drop: ["ALL"]}
           envFrom:
             - secretRef: {name: {{ $.Values.runtimeSecret }}}
+            {{- if and $.Values.ehrRouteSecret (eq $role "api") }}
+            - secretRef: {name: {{ $.Values.ehrRouteSecret | quote }}}
+            {{- end }}
             {{- if and $.Values.ediSecret (has $role (list "api" "worker")) }}
             - secretRef: {name: {{ $.Values.ediSecret | quote }}}
             {{- end }}

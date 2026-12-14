@@ -5,6 +5,10 @@ const specialty='specialty|Specialty|Physical therapy/Rehabilitation/Sports medi
 for(const key of ['new','connector','fhir']) cfg.forms[key].push(specialty)
 const review=['ticket|Review or correction reference',verify]
 Object.assign(cfg.forms,{
+ review_run:['Assess review packet','packet|Approved pseudonymous JSON or sample|long'],
+ review_probe:['Check FHIR capabilities','reference|Authorization reference'],
+ review_verify:['Record independent review','ticket|Evidence reference'],
+ review_revoke:['Withdraw result','ticket|Withdrawal reference'],
  claim_review:['Record external specialty validation',specialty,...review],
  practice_setup:['Register practice','brand|Workspace brand','color|Accent hex color (e.g. #006961)','payer|Configured EDI payer ID','reference|Practice agreement reference'],
  practice_sign:['Verify onboarding evidence',...review],
@@ -104,9 +108,10 @@ const row=(title,detail,tools='',flag='')=>'<div class="suiteRow"><div><strong>'
 const empty='<p class="empty">No records in this view yet.</p>'
 const view=window.productsView=()=>{
  if(!state?.suite)return
- dashboard.layout(tab,['Insights','Advisor',...(state.experience.admin?["Command","Lab","RevenueOps"]:[]),'Alerts',...(state.experience.admin?['Sharing']:[]),...(state.suite.pathways?['Map']:[]),...(state.suite.executive?['Executive']:[]),'Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'] .filter(n=>n==='Outreach'?!!state.suite.outreach:n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
+ dashboard.layout(tab,['Insights','Advisor',...(state.experience.admin?["Command","Lab","RevenueOps"]:[]),'Alerts',...(state.experience.admin?['Sharing']:[]),...(state.suite.pathways?['Map']:[]),...(state.suite.review_runs?['Reviews']:[]),...(state.suite.executive?['Executive']:[]),'Claims','Recover','Audit','Prevent','Specialties','Benchmarks','Connections','Fees','Practice','IQ','Charts','Population','Risk','Quality','Outreach','Reliability'] .filter(n=>n==='Outreach'?!!state.suite.outreach:n==='Charts'?!!state.suite.intelligence:['Risk','Quality','Population'].includes(n)?!!state.suite.populations:!['Practice','IQ','Charts','Population','Outreach'].includes(n)||state.suite.practice.steps))
  const s=state.suite
  const practice=s.practice
+ if(!practice.brand){$('brand').textContent=cfg.brand;document.documentElement.style.setProperty('--accent',cfg.accent)}
  if(practice.brand){
     $('brand').textContent=practice.brand
     document.documentElement.style.setProperty('--accent',practice.color)
@@ -240,7 +245,8 @@ const view=window.productsView=()=>{
    section('Practice onboarding','One isolated practice per deployment. Onboarding references help track work. Signed production acceptance remains mandatory.',practice.brand?btn('practice_evidence')+btn('practice_cost'):btn('practice_setup'))
    const cert=s.certification
    if(cert)html+=row('Payer acceptance',cert.at?'Last refresh '+new Date(cert.at*1000).toISOString():'No verified route',state.demo?'':btn('cert_refresh'),cert.issue||('Permit through '+cert.expires+' (exclusive)'))+more('Transaction status',cert.channels)
-   if(practice.brand){
+   if(!practice.brand){$('brand').textContent=cfg.brand;document.documentElement.style.setProperty('--accent',cfg.accent)}
+ if(practice.brand){
      html+='<div class="summary">'+esc(practice.brand)+' · '+esc(practice.payer)+' · '+practice.missing.length+' outstanding checks</div>'
      html+=practice.steps.map(k=>{
        const x=practice.latest.find(x=>x.step===k)
@@ -298,10 +304,29 @@ const view=window.productsView=()=>{
    html+='<h2>Practice cohorts</h2>'
    html+=s.benchmarks.map(b=>row(b.specialty+' · '+b.payer+' · '+b.reason+' · '+(100*b.recovered/b.disputed).toFixed(1)+'% recovered',b.cases+' cases · '+b.closed+' closed · '+usd(b.recovered)+' collected of '+usd(b.disputed))).join('')||empty
  }
+ if(tab==='Reviews' && s.review_runs){
+   const labels={Encounter:'2027 encounter evidence',Authorization:'Prior authorization timing',Audit:'Independent risk comparison',Migration:'Migration and contract reconciliation',Medicaid:'Medicaid renewal checks',Integrity:'Payment discrepancies',Governance:'Model safety and drift',Budget:'Global budget forecast',Agency:'Public program reconciliation',Partner:'Partner branding and fees'}
+   section('Review center','Review only. Use authorized pseudonymous inputs. No clinical updates, coverage determinations, claims or payments are sent. An independent review records evidence only. Reviewed branding applies to this workspace.')
+   html+=metrics({'Assessments':s.review_runs.length,'Awaiting review':s.review_runs.filter(r=>r.status==='Pending').length,'Withdrawn':s.review_runs.filter(r=>r.status==='Withdrawn').length})
+   html+='<h2>New assessment</h2>'
+   for (const k of Object.keys(s.review_examples)){
+     html+=row(labels[k],'Download the fictional example for the expected format.',btn('review_run',k,'Start')+btn('review_sample',k,'Example'))
+   }
+   html+='<h2>Results and review history</h2>'
+   for(const r of s.review_runs){
+     const tools=(r.status==='Pending'?btn('review_verify',r.id,'Verify'):'')+(r.status!=='Withdrawn'?btn('review_revoke',r.id,'Withdraw'):'')+btn('review_export',r.id,'Export')
+     html+=row(labels[r.kind]||'FHIR capabilities',r.day+' · '+r.id,tools,r.status)+more('Review findings',r.result)+more('Evidence trail',{...r,result:undefined})
+   }
+   if(!s.review_runs.length)html+=empty
+ }
  if(tab==='Connections'){
    section('EHR connections','Named FHIR endpoint profiles for active ExplanationOfBenefit reads. Administrators provision each connection. Validate vendor access and scopes before use.')
    if(state.experience.admin)html+='<section class="viz" id="interop"></section>'
-   html+=['Default','Epic','Oracle','athenahealth','WebPT','Medplum','Other'].map(n=>row(n,s.integrations.includes(n)?'Configured · verify with an authorized read':'Requires configured FHIR endpoint and token',s.integrations.includes(n)?btn('connector',n,'Fetch EOB'):'')).join('')
+   if(s.ehr_routes){
+     const entries=Object.entries(s.ehr_routes).sort(([a],[b])=>Number(s.integrations.includes(b))-Number(s.integrations.includes(a)))
+     html+='<h2>Endpoint readiness</h2><p>Aliases are configuration choices. A capability statement alone does not verify a connection. Check results under Reviews.</p>'
+     html+=entries.map(([n,g])=>row(n,g+' · '+(s.integrations.includes(n)?'Configured':'Unconfigured'),s.integrations.includes(n)?btn('review_probe',n,'Check capabilities')+btn('connector',n,'Fetch EOB'):'')).join('')
+   }
  }
  if(tab==='Reliability'){
    const m=s.assurance,percent=n=>n==null?'Insufficient data':(100*n).toFixed(1)+'%'
@@ -345,7 +370,10 @@ $('workspace').onclick=async e=>{
  const data=op==='example'?[{name:'LINE-001',specialty:'Physical therapy',payer:'Sample Plan',procedure:'TEST1',service:'2026-01-01',units:'2',paid:'110',responsibility:'20',other:'0',balance:'0'}]:op==='metrics'?state.suite.benchmarks:state.suite.claims.flatMap(c=>c.entries.map(x=>({...x,claim:c.name})))
  download('MedOps-'+op+'.json',JSON.stringify(data,null,2));return
  }
+ if(op==='review_sample'){download(key+'-example.json',JSON.stringify(state.suite.review_examples[key],null,2));return}
+ if(op==='review_export'){download('Review-'+key+'.json',JSON.stringify(state.suite.review_runs.find(x=>x.id===key),null,2));return}
  let sample=null
+ if(op==='review_run'&&state.demo)sample=state.suite.review_examples[key]
  if(tab==='Specialties' && state.demo && ['publish_rule','profile_add','episode_add','visit_add'].includes(op)){
     const data=await fetch('/specialty-examples.json').then(r=>r.json())
     sample=data[sampleDisc][op]
@@ -355,6 +383,10 @@ $('workspace').onclick=async e=>{
     if(op==='iq_chart')sample.claim=state.suite.claims.find(x=>x.id===key).name
  }
  show(op)
+ if(op==='review_run'){
+   const input=document.createElement('input');input.type='hidden';input.name='kind';input.value=key;$('inputs').append(input)
+   form.querySelector('h2').textContent=key+' review'+(state.demo?' · fictional example':'')
+ }
  if(['pi_close','pi_refer'].includes(op)){
   const [plan,task]=key.split('|');key=plan
   const i=document.createElement('input');i.type='hidden';i.name='task';i.value=task;$('inputs').append(i)
@@ -431,7 +463,7 @@ $('workspace').onclick=async e=>{
  }
  if(op==='contract_advanced')action='publish_rule'
  const input=document.createElement('input');input.type='hidden';input.name=op==='connector'?'connection':'id';input.value=key;$('inputs').append(input)
- if(['lead_import','profile_add','episode_add','visit_add','pi_import','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
+ if(['review_run','lead_import','profile_add','episode_add','visit_add','pi_import','audit_batch','slo_import','reg_stage','reg_response','rq_import','iq_model','iq_reference','iq_release','iq_scores','iq_chart','iq_library','plan_load'].includes(op)){
   const file=document.createElement('input');file.type='file';file.accept='.json'
   file.onchange=async()=>{if(file.files.length)form.elements[op==='audit_batch'?'batch':'packet'].value=await file.files[0].text()}
   $('inputs').prepend(file)

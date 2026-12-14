@@ -167,6 +167,15 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
 
     simulation_lab.install(app, db, lab_identity, None, payer=True)
 
+    @app.post("/risk-preview")
+    def risk_preview():
+        from risk_preview import preview
+        _,role=identity()
+        if role not in ("director","compliance","sponsor"):abort(403)
+        if not request.is_json:abort(400)
+        try:return jsonify(preview(request.get_json()))
+        except (TypeError,ValueError,KeyError):abort(422)
+
     @app.get("/ready")
     def ready():
         with db() as q:
@@ -279,7 +288,12 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 p = request.get_json()
                 require(type(p) == dict)
                 if p["action"] == "open":
-                    if demo:
+                    if demo and p.get("product")=="Risk":
+                        cohort=json.loads(Path(app.root_path,"web/review-examples.json").read_text())["plan_load"]
+                        for i,m in enumerate(cohort["members"]):
+                            m.update(prior=["A"],current=["A"] if i%2 else [])
+                        p=dict(action="open",cohort=cohort,target="A",product="Risk",protocol="training")
+                    elif demo:
                         p = dict(
                             action="open",
                             cohort=json.loads(
