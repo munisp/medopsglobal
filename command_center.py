@@ -1,6 +1,6 @@
 """Versioned reusable projections, analytical jobs and staff dispositions."""
 
-import json, os, time, datetime as dt, re
+import gzip, json, os, time, datetime as dt, re
 from functools import lru_cache
 from threading import Lock
 from flask import request, abort, jsonify, Response
@@ -254,6 +254,13 @@ def install(app, db, identity, change, products, day, live):
     cache = {}
     mutex = Lock()
 
+    def dashboard(raw, compressed):
+        headers = {"Cache-Control": "private, no-store", "Vary": "Accept-Encoding"}
+        if compressed and request.accept_encodings["gzip"] > 0:
+            headers["Content-Encoding"] = "gzip"
+            raw = compressed
+        return Response(raw, mimetype="application/json", headers=headers)
+
     @app.route("/command", methods=["GET", "POST"])
     def handle():
         tenant, actor, roles = identity()
@@ -270,11 +277,7 @@ def install(app, db, identity, change, products, day, live):
             with mutex:
                 prior = cache.get(cachekey)
             if prior and time.monotonic() - prior[0] < 0.35:
-                return Response(
-                    prior[1],
-                    mimetype="application/json",
-                    headers={"Cache-Control": "private, no-store"},
-                )
+                return dashboard(prior[1], prior[2])
         with db() as q:
             row = q(
                 "SELECT v.body FROM analytical_views v JOIN spaces s ON v.tenant=s.tenant AND v.rev=s.rev WHERE v.tenant=? AND v.signature=?",
@@ -297,16 +300,17 @@ def install(app, db, identity, change, products, day, live):
                         ).fetchall()
                     }
                 raw = json.dumps(snap, separators=(",", ":"), allow_nan=False).encode()
+                compressed = (
+                    gzip.compress(raw, compresslevel=1, mtime=0)
+                    if 2048 <= len(raw) < 256000
+                    else None
+                )
                 if len(raw) < 256000:
                     with mutex:
                         if len(cache) >= 64:
                             cache.pop(next(iter(cache)))
-                        cache[cachekey] = (time.monotonic(), raw)
-                return Response(
-                    raw,
-                    mimetype="application/json",
-                    headers={"Cache-Control": "private, no-store"},
-                )
+                        cache[cachekey] = (time.monotonic(), raw, compressed)
+                return dashboard(raw, compressed)
             p = request.get_json()
             if p["run"] != run:
                 abort(409)

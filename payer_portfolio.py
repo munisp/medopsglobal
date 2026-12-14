@@ -6,10 +6,11 @@ from payer_population import forecast, validate
 from payer_origin import signed
 from cms_v28 import digest
 from common import require
-import iq_bridge
+import iq_bridge, payer_ledger
 
 
 def init(q):
+    payer_ledger.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS iq_months(tenant TEXT,plan TEXT,month TEXT,measure TEXT,actor TEXT,body TEXT,PRIMARY KEY(tenant,plan,month,measure))"
     )
@@ -48,6 +49,26 @@ def invoice(report, contract, t):
         status="Approved statement",
         issued=str(t),
     )
+
+
+def reconcile(q, key, inv, today):
+    """Reconstruct an approved statement from signed source records before use."""
+    statement = inv["statement"]
+    issued = dt.date.fromisoformat(statement["issued"])
+    require(issued <= today)
+    rows = q(
+        "SELECT actor,body FROM iq_months WHERE tenant=? AND plan=? AND month=?", key
+    ).fetchall()
+    for actor, body in rows:
+        payload = json.loads(body)
+        if digest(payload["report"]) != statement["source"]:
+            continue
+        source = signed(payload["packet"])
+        require(digest(source) == statement["source"] and actor != inv["actor"])
+        require((source["tenant"], source["plan"], source["month"]) == key)
+        require(digest(invoice(source, inv["contract"], issued)) == digest(statement))
+        return statement
+    raise ValueError("Statement source unavailable")
 
 
 def training(tenant):
@@ -89,18 +110,46 @@ def install(app, db, identity, tenant, demo, clock):
                         "SELECT m.body,i.body FROM iq_months m LEFT JOIN iq_invoices i ON m.tenant=i.tenant AND m.plan=i.plan AND m.month=i.month WHERE m.tenant=? ORDER BY m.month DESC,m.plan,m.measure LIMIT 25 OFFSET ?",
                         (tenant, page * 24),
                     ).fetchall()
-                    return jsonify(
-                        more=len(rows) > 24,
-                        months=[
-                            dict(
-                                report=json.loads(r)["report"],
-                                statement=json.loads(i)["statement"] if i else None,
+                    months = []
+                    ledgers = {}
+                    for r, i in rows[:24]:
+                        payload = json.loads(r)
+                        report = payload["report"]
+                        if not demo:
+                            require(digest(signed(payload["packet"])) == digest(report))
+                        require(report["tenant"] == tenant)
+                        key = (tenant, report["plan"], report["month"])
+                        statement = json.loads(i)["statement"] if i else None
+                        if statement and key not in ledgers:
+                            reconcile(q, key, json.loads(i), clock())
+                            events = payer_ledger.read(q, key)
+                            require(
+                                all(e["invoice"] == digest(statement) for e in events)
                             )
-                            for r, i in rows[:24]
-                        ],
-                    )
+                            ledgers[key] = payer_ledger.summary(statement, events)
+                        months.append(
+                            dict(
+                                report=report,
+                                statement=statement,
+                                ledger=ledgers.get(key),
+                            )
+                        )
+                    return jsonify(more=len(rows) > 24, months=months)
                 p = request.get_json()
                 op = p["action"]
+                if op == "post":
+                    if role != "sponsor" or demo:
+                        abort(403)
+                    return jsonify(
+                        payer_ledger.record(
+                            q,
+                            (tenant, p["plan"], p["month"]),
+                            p["packet"],
+                            actor,
+                            clock(),
+                            reconcile,
+                        )
+                    )
                 if op == "import":
                     if role != "sponsor":
                         abort(403)

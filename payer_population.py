@@ -122,24 +122,37 @@ def validate(report):
     )
 
 
-def aggregate(root, manifest, workers=2):
-    require(1 <= workers <= 32)
+def partitions(manifest):
     parts = manifest["parts"]
     require(
         0 < len(parts) <= 10000
         and all(re.fullmatch(r"[A-Za-z0-9_-]+\.parquet", f) for f in parts)
     )
-    totals = dict.fromkeys(TOTALS, 0)
-    last = -1
+    return sorted(parts.items())
+
+
+def aggregate(root, manifest, workers=2):
+    require(1 <= workers <= 32)
+    parts = partitions(manifest)
     with ProcessPoolExecutor(
         max_workers=workers, mp_context=get_context("spawn")
     ) as pool:
-        rows = pool.map(shard, [(root / name, sha) for name, sha in parts.items()])
-        for lo, hi, row in sorted(rows, key=lambda r: r[0]):
-            require(lo > last, "Overlapping member partitions")
-            last = hi
-            for k, v in row.items():
-                totals[k] += v
+        rows = pool.map(shard, [(root / name, sha) for name, sha in parts])
+        return combine(manifest, rows)
+
+
+def combine(manifest, rows):
+    totals = dict.fromkeys(TOTALS, 0)
+    last = -1
+    rows = list(rows)
+    require(len(rows) == len(partitions(manifest)))
+    for lo, hi, row in sorted(rows, key=lambda r: r[0]):
+        require(last < lo <= hi, "Overlapping member partitions")
+        require(set(row) == set(TOTALS) and 0 < row["members"] <= hi - lo + 1)
+        last = hi
+        for k, v in row.items():
+            require(type(v) == int and v >= 0)
+            totals[k] += v
     result = dict(
         kind="iq-month-v1",
         input=digest(manifest),

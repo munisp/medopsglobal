@@ -74,6 +74,19 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     with page.expect_download() as file:
         page.get_by_text("Download aggregate evidence").click()
     assert '"M1"' not in file.value.path().read_text()
+    page.locator("[data-verify]").set_input_files(
+        dict(
+            name="evidence.json",
+            mimeType="application/json",
+            buffer=file.value.path().read_bytes(),
+        )
+    )
+    page.get_by_text("Verified against the current study.", exact=False).wait_for()
+    page.locator('form[data-action="stop"] input').fill("withdrawn")
+    page.get_by_text("Stop study", exact=True).click()
+    page.get_by_text("Stopped", exact=True).wait_for()
+    assert page.locator("[data-export],[data-verify]").count() == 0
+    print("PASS verification and withdrawal")
     print("PASS desktop + mobile, 24 blinded reads, synthetic hold, aggregate export")
     browser.close()
     server.shutdown()

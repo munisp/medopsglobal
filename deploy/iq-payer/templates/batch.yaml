@@ -1,0 +1,55 @@
+{{- if .Values.batch.enabled }}
+{{- $b := .Values.batch }}
+{{- if or (lt (int $b.workers) 1) (gt (int $b.workers) 256) (not (regexMatch "^[0-9a-f]{64}$" $b.manifest)) (eq $b.inputClaim $b.outputClaim) }}{{ fail "Pin the manifest and use separate volumes and 1 to 256 workers" }}{{ end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name | trunc 32 }}-batch-{{ trunc 16 $b.manifest }}
+spec:
+  completionMode: Indexed
+  completions: {{ int $b.workers }}
+  parallelism: {{ int $b.workers }}
+  activeDeadlineSeconds: 7200
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: aggregate
+          image: {{ .Values.image | quote }}
+          command: ["python","-B","payer_fleet.py","/input","/output",{{ $b.workers | quote }}]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 500m, memory: 384Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          env:
+            - name: IQ_TENANT
+              value: {{ .Values.tenant | quote }}
+            - name: IQ_BATCH_MANIFEST
+              value: {{ $b.manifest | quote }}
+            - name: IQ_BATCH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "Set batch.keySecret" $b.keySecret | quote }}
+                  key: IQ_BATCH_KEY
+          volumeMounts:
+            - {name: input, mountPath: /input, readOnly: true}
+            - {name: output, mountPath: /output}
+      volumes:
+        - name: input
+          persistentVolumeClaim:
+            claimName: {{ required "Set batch.inputClaim" $b.inputClaim | quote }}
+            readOnly: true
+        - name: output
+          persistentVolumeClaim:
+            claimName: {{ required "Set batch.outputClaim" $b.outputClaim | quote }}
+{{- end }}

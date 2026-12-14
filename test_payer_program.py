@@ -158,6 +158,8 @@ class Evidence(unittest.TestCase):
                 self.assertFalse(stored)
                 stored["1"] = dict(kwargs["json"], id="1", meta=dict(versionId="1"))
                 return stored["1"]
+            if path == "DocumentReference/d":
+                return document
             self.assertEqual(path, "Task/1")
             return stored["1"]
 
@@ -172,6 +174,33 @@ class Evidence(unittest.TestCase):
             self.assertEqual(initial, payer_exchange.exchange(c, r))
             stored["1"]["status"] = "completed"
             self.assertEqual(payer_exchange.exchange(c, r, "1")["status"], "completed")
+            document = dict(
+                resourceType="DocumentReference",
+                id="d",
+                meta=dict(versionId="2"),
+                subject=dict(reference="Patient/a"),
+                custodian=dict(reference="Organization/b"),
+                status="current",
+                docStatus="final",
+                content=[dict(attachment=dict(url="Binary/1"))],
+            )
+            ref = dict(reference="DocumentReference/d")
+            stored["1"]["output"] = [dict(valueReference=ref)]
+            authorized = dict(r, documents={"d": "2"})
+            self.assertEqual(
+                payer_exchange.exchange(c, authorized, "1")["documents"][0][
+                    "fingerprint"
+                ],
+                digest(document),
+            )
+            with self.assertRaises(ValueError):
+                payer_exchange.exchange(c, dict(r, documents={"d": "1"}), "1")
+            document["subject"]["reference"] = "Patient/other"
+            with self.assertRaises(ValueError):
+                payer_exchange.exchange(c, authorized, "1")
+            ref["reference"] = "https://example.invalid/DocumentReference/d"
+            with self.assertRaises(ValueError):
+                payer_exchange.exchange(c, authorized, "1")
             stored["1"]["for"]["reference"] = "Patient/other"
             with self.assertRaises(ValueError):
                 payer_exchange.exchange(c, r, "1")
@@ -267,6 +296,21 @@ class Evidence(unittest.TestCase):
             path = Path(tmp) / "parts"
             m = batch.simulate(path, 1500)
             r = batch.aggregate(path, m)
+            import payer_fleet
+
+            with patch.dict(
+                os.environ, IQ_BATCH_KEY=base64.b64encode(os.urandom(32)).decode()
+            ):
+                out = Path(tmp)
+                with self.assertRaises(ValueError):
+                    payer_fleet.run(path, out, m, 1)
+                self.assertEqual(payer_fleet.run(path, out, m, 1, 0), r)
+                piece = next(out.glob("*-0.json"))
+                packet = json.loads(piece.read_bytes())
+                packet["rows"][0][1][2]["paid_cents"] = 1
+                piece.write_text(json.dumps(packet))
+                with self.assertRaises(ValueError):
+                    payer_fleet.run(path, out, m, 1)
             self.assertEqual(r["totals"]["members"], 1500)
             self.assertEqual(
                 batch.forecast(

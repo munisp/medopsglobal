@@ -21,6 +21,21 @@ class Command(unittest.TestCase):
             "/command", json=dict(run=self.snap["run"], action=action, **kwargs)
         )
 
+    def test_negotiation(self):
+        import gzip, json
+
+        headers = {"Accept-Encoding": "gzip"}
+        r = self.c.get("/command", headers=headers)
+        self.assertEqual(r.headers["Content-Encoding"], "gzip")
+        self.assertEqual(json.loads(gzip.decompress(r.data)), self.snap)
+        plain = self.c.get(
+            "/command", headers={"Accept-Encoding": "gzip;q=0, identity"}
+        )
+        self.assertNotIn("Content-Encoding", plain.headers)
+        self.assertEqual(plain.json, self.snap)
+        self.auth.return_value = (self.t, "tester", ["reader"])
+        self.assertEqual(self.c.get("/command", headers=headers).status_code, 403)
+
     def test_workspace(self):
         self.assertEqual(len(self.snap["agents"]), 12)
         self.assertTrue(self.snap["synthetic"])

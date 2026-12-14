@@ -138,7 +138,7 @@ def guidance(s, t):
         actions.extend(s["metrics"]["holds"])
     if s["phase"] == "Decision":
         actions.append("Request independent clinical sign-off.")
-    if s["phase"] in ("Stopped", "Authorization hold"):
+    if s["phase"] in ("Stopped", "Authorization hold", "Program hold"):
         actions.append("Suspend review and reconcile permissions.")
     for step in checks:
         if step["result"] != "verified":

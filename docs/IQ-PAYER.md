@@ -58,3 +58,39 @@ Stop a study immediately if permission is withdrawn, source identities are incor
 - Run `python -m unittest test_payer_iq` and `python chart_check.py` with the repository test dependencies.
 - Run `PYTHONPATH=. python checks/payer_browser.py` with Chromium and Playwright.
 - Use a disposable loopback PostgreSQL server with a fixture user allowed to create databases. Set PGPORT and PGPASSWORD, then run `PYTHONPATH=. python checks/payer_postgres.py`. It creates and drops a uniquely named database. JWTs are signed locally and the signing-key lookup is stubbed. Real sign-in and customer controls require separate acceptance.
+
+## Report verification and withdrawal
+
+The sponsor, director or compliance lead can request a report on a currently accepted retrospective study. Held synthetic studies can issue training files. The server validates the assigned role, revision, authorization, source, required program evidence and audit chain on each request. Study listings omit the downloadable report. A valid report never grants production approval.
+
+Use the study's file picker to verify an issued JSON document before relying on it. The API accepts POST /reports with operation set to issue or verify, study id and integer revision. For verification include the parsed file in document. A changed revision invalidates an earlier issuance. A stop or loss of required evidence blocks new downloads and online verification. Keep copies in controlled storage and use the organization's recall procedure for previously downloaded files. Verification requires the original issuance journal. Preserve that journal during restores.
+
+## Medplum responses
+
+For an existing completed documentation Task, the steward can sign a new iq-task-v1 grant with documents mapping up to ten DocumentReference IDs to exact version IDs. The assigned director refreshes the Task using that grant. The returned local references must match the full authorized set, patient and custodian organization. The service checks current, final or amended metadata, records fingerprints and versions, and displays a count. It does not retrieve attachment URLs or accept inline chart bytes. Review content in the approved Medplum project. A returned document cannot approve a clinical reading.
+
+## Reconciliation
+
+Supply settlementSecret in Helm with IQ_SETTLEMENT_KEY containing an independent base64 Ed25519 public key. The sponsor uploads a signed posting from the settlement authority after separate compliance approval. Use the envelope described in [the release register](IQ-RELEASE.md). Include exactly the following payload fields.
+
+| Fields | Values |
+|---|---|
+| type, kind | iq-posting-v1 and payment, credit or refund |
+| tenant, plan, month, currency | Same scope as the approved USD statement |
+| invoice, event | Canonical statement SHA-256 shown in the UI and unique lowercase SHA-256 event identifier |
+| seq, day | Increasing integer beginning at 1 and YYYY-MM-DD UTC posting date from issue through today |
+| amount_cents, original | Positive integer cents and null, or the original payment event identifier for a refund |
+
+Use the same payload for retries. The server rebuilds the statement from the signed cohort and rate, serializes updates per invoice, and checks the balance and refund capacity. This records evidence of settlement. Payment initiation, processor dispute handling, bank reconciliation and collections remain external.
+
+## Native payer companion
+
+Set EXPO_PUBLIC_MEDOPS_PRODUCT=iq at Expo build time with EXPO_PUBLIC_MEDOPS_ORIGIN, EXPO_PUBLIC_MEDOPS_ISSUER and EXPO_PUBLIC_MEDOPS_CLIENT_ID for the dedicated payer environment. Register the medopsiq callback scheme and require the medops-iq audience, payer tenant, assigned role and configured assurance level. GET /mobile/iq?page=0 returns up to ten assigned study summaries. The app uses read-only status and work counts. Stopped or suspended studies show only year, product and phase. Reviewers use the web app for chart decisions. No production signing or store distribution is implied by an Expo export.
+
+## Population operations
+
+For an immutable monthly input use batch.enabled in the payer chart, batch.manifest set to the canonical digest of manifest.json, batch.inputClaim mounted read-only and a distinct restricted shared batch.outputClaim with atomic rename. Set batch.workers between one and the smaller of 256 and the partition count. Supply batch.keySecret with IQ_BATCH_KEY containing a base64-encoded random key of at least 32 bytes per run. Only the batch pods receive that key. The last worker to see every authenticated part publishes the aggregate. Require Job success, verify the expected output and have the steward approve it separately. For a controlled retry use python payer_fleet.py INPUT OUTPUT WORKERS --finalize with IQ_TENANT, IQ_BATCH_MANIFEST and the original worker secret. Protect and expire scratch data containing surrogate ID bounds. Shared-key authentication assumes trusted workers.
+
+Use python payer_trajectory.py BEFORE AFTER SCENARIO.json on adjacent immutable exports with the same plan, measure, version, classification, tenant and stable member key namespace. Supply integer reach_bps, success_bps, cost_cents and avoided_cents in the scenario. The comparison separates denominator loss and plan exits from closures. It reports aggregate transitions, retained member changes and forecast error. Do not infer intervention effects from this observational comparison.
+
+Set IQ_LOCAL_LOAD=1 for the optional 1, 16 and 32 worker trials in checks/payer_postgres.py. Each runs 256 authenticated requests on a synthetic study using an isolated PostgreSQL cluster. They include test token generation and in-process routing. They exclude real identity infrastructure, network latency, production routing and zone failures.

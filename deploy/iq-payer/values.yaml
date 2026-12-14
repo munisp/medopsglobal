@@ -6,3 +6,12 @@ replicas: 2
 
 exchangeSecret: ""
 receiptSecret: ""
+
+settlementSecret: ""
+batch:
+  enabled: false
+  workers: 4
+  manifest: ""
+  inputClaim: ""
+  outputClaim: ""
+  keySecret: ""

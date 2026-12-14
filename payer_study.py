@@ -347,6 +347,14 @@ def view(s, role, actor, t):
         result["phase"] = "Program hold"
         if limited:
             return result
+    if result["phase"] in ("Stopped", "Authorization hold", "Program hold"):
+        if not limited:
+            result.update(
+                program=payer_program.guidance(dict(s, phase=result["phase"]), t),
+                task_status={},
+                evidence="Evidence on hold",
+            )
+        return result
     if role in READERS and s["phase"] == "Reading":
         result["queue"] = [
             k for k in s["values"] if role not in s["reviews"].get(k, {})
@@ -364,11 +372,16 @@ def view(s, role, actor, t):
     )
     result["program"] = payer_program.guidance(s, t)
     result["roster_verified"] = True
+    result["document_count"] = sum(
+        len(v.get("documents", [])) for v in s.get("provider_tasks", {}).values()
+    )
     result["task_status"] = dict(
         Counter(v["status"] for v in s.get("provider_tasks", {}).values())
     )
     if "metrics" in s:
-        result.update(report=report(s), scope_hash=digest(report(s)))
+        from payer_reports import allowed
+
+        result.update(metrics=s["metrics"], can_export=allowed(s, t))
     if s.get("packet"):
         try:
             require(payer_program.review_allowed(s, t))

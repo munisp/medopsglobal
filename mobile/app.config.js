@@ -11,6 +11,15 @@ module.exports = ({ config }) => {
       !process.env.EXPO_PUBLIC_MEDOPS_CLIENT_ID)
   )
     throw new Error("Configure production sign-in");
+  if (process.env.EXPO_PUBLIC_MEDOPS_PRODUCT === "iq")
+    return {
+      ...config,
+      name: "MedOps IQ",
+      scheme: "medopsiq",
+      slug: "medops-iq",
+      ios: { ...config.ios, bundleIdentifier: "com.medopsglobal.iq" },
+      android: { ...config.android, package: "com.medopsglobal.iq" },
+    };
   if (
     prod &&
     process.env.EAS_BUILD_PLATFORM === "android" &&

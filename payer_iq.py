@@ -8,7 +8,7 @@ import jwt
 from flask import Flask, abort, jsonify, request, send_from_directory
 import access, payer_study as study, payer_protocol, payer_origin, simulation_lab
 from common import require
-import payer_portfolio
+import payer_portfolio, payer_reports
 from medplum_client import Retry
 
 CLIENT = "medops-iq"
@@ -68,6 +68,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
         access.init(q)
         simulation_lab.init(q)
         payer_portfolio.init(q)
+        payer_reports.init(q)
         q(
             "CREATE TABLE IF NOT EXISTS iq_roster(tenant TEXT,principal TEXT,role TEXT,id TEXT,PRIMARY KEY(tenant,principal,role,id))"
         )
@@ -153,6 +154,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 abort(403)
         return actor, role
 
+    payer_reports.install(app, db, identity, tenant, demo, clock)
     payer_portfolio.install(app, db, identity, tenant, demo, clock)
 
     def lab_identity():
@@ -187,6 +189,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 s["phase"] = "Authorization hold"
         return study.view(s, role, actor, t)
 
+    @app.get("/mobile/iq")
     @app.route("/studies", methods=["GET", "POST"])
     def studies():
         actor, role = identity()
@@ -218,18 +221,47 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                                 int(time.time()),
                             ),
                         )
+                    views = [
+                        v
+                        for r in rows[:10]
+                        if not (v := visible(json.loads(r[0]), role, actor, t)).get(
+                            "restricted"
+                        )
+                    ]
+                    if request.path == "/mobile/iq":
+                        cards = []
+                        for v in views:
+                            phase = v["phase"]
+                            card = dict(
+                                product=v["scope"]["product"],
+                                year=v["scope"]["year"],
+                                phase=phase,
+                            )
+                            if phase not in (
+                                "Program hold",
+                                "Authorization hold",
+                                "Stopped",
+                            ):
+                                card.update(
+                                    target=v["scope"]["target"],
+                                    remaining=len(v["queue"]) if "queue" in v else None,
+                                    reads=v.get("reads"),
+                                    cases=v["cases"],
+                                )
+                            cards.append(card)
+                        return jsonify(
+                            product="iq",
+                            demo=demo,
+                            role=role,
+                            more=len(rows) > 10,
+                            studies=cards,
+                        )
                     return jsonify(
                         tenant=tenant,
                         role=role,
                         demo=demo,
                         more=len(rows) > 10,
-                        studies=[
-                            v
-                            for r in rows[:10]
-                            if not (v := visible(json.loads(r[0]), role, actor, t)).get(
-                                "restricted"
-                            )
-                        ],
+                        studies=views,
                     )
                 if not request.is_json:
                     abort(400)

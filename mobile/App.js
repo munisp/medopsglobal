@@ -20,6 +20,7 @@ import * as Crypto from "expo-crypto";
 import * as Browser from "expo-web-browser";
 
 Browser.maybeCompleteAuthSession();
+const iq = process.env.EXPO_PUBLIC_MEDOPS_PRODUCT === "iq";
 const origin = process.env.EXPO_PUBLIC_MEDOPS_ORIGIN;
 const issuer = process.env.EXPO_PUBLIC_MEDOPS_ISSUER;
 const clientId = process.env.EXPO_PUBLIC_MEDOPS_CLIENT_ID;
@@ -28,7 +29,7 @@ const configured =
   /^https:\/\/[\w.-]+(:\d+)?(\/[\w.-]+)*$/.test(issuer) &&
   !!clientId;
 const redirectUri = Auth.makeRedirectUri({
-  scheme: "medopsglobal",
+  scheme: iq ? "medopsiq" : "medopsglobal",
   path: "callback",
 });
 const usd = (n) =>
@@ -337,8 +338,7 @@ function Delivery({ session }) {
           name: "Operations",
           importance: Notifications.AndroidImportance.DEFAULT,
         });
-      if (enable && !(await requestPermission(session)).granted)
-        throw Error();
+      if (enable && !(await requestPermission(session)).granted) throw Error();
       if (!session.current) throw Error();
       const device = await Notifications.getDevicePushTokenAsync();
       if (!session.current) throw Error();
@@ -486,6 +486,71 @@ function Summary({ session, data, reload, busy, quit, stamp }) {
     </ScrollView>
   );
 }
+function PlanSummary({ data, busy, reload, quit, stamp }) {
+  const page = data.page || 0;
+  return (
+    <ScrollView
+      contentContainerStyle={s.wrap}
+      refreshControl={
+        <RefreshControl refreshing={busy} onRefresh={() => reload(page)} />
+      }
+    >
+      <View style={s.line}>
+        <Text style={s.logo}>MedOps IQ</Text>
+        <Button title="Lock" onPress={quit} />
+      </View>
+      <Text style={s.meta}>
+        {data.demo ? "SYNTHETIC PREVIEW" : "UPDATED " + stamp}
+      </Text>
+      <Text accessibilityRole="header" style={s.title}>
+        Clinical review
+      </Text>
+      <Text style={s.body}>
+        Assigned studies · {data.role} · Page {page + 1}
+      </Text>
+      {!data.studies.length && <Text style={s.body}>No assigned studies.</Text>}
+      {data.studies.map((v, i) => (
+        <View key={i} style={s.card}>
+          <Text accessibilityRole="header" style={s.logo}>
+            {[v.product, v.target, v.year].filter(Boolean).join(" · ")}
+          </Text>
+          <Text style={s.bold}>{v.phase}</Text>
+          {v.reads != null && (
+            <Bar
+              label="Chart reads"
+              value={v.reads + " of " + 2 * v.cases}
+              part={v.reads / (2 * v.cases)}
+            />
+          )}
+          {v.remaining != null && (
+            <Text style={s.body}>{v.remaining} assigned readings left</Text>
+          )}
+        </View>
+      ))}
+      <View style={s.line}>
+        {page > 0 && (
+          <Button
+            disabled={busy}
+            title="Previous"
+            onPress={() => reload(page - 1)}
+          />
+        )}
+        {data.more && (
+          <Button
+            disabled={busy}
+            title="Next"
+            onPress={() => reload(page + 1)}
+          />
+        )}
+      </View>
+      <Text style={s.body}>
+        Use the approved workspace for clinical decisions and evidence
+        downloads.
+      </Text>
+    </ScrollView>
+  );
+}
+const Dashboard = iq ? PlanSummary : Summary;
 function Session() {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -509,7 +574,7 @@ function Session() {
     });
     return () => listener.remove();
   }, []);
-  async function load() {
+  async function load(page = 0) {
     if (busy || !configured) return;
     const id = ++generation.current;
     setBusy(true);
@@ -554,18 +619,26 @@ function Session() {
       inflight.current = controller;
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(origin + "/mobile/overview", {
-          headers: { Authorization: "Bearer " + session.current },
-          credentials: "omit",
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          origin + (iq ? "/mobile/iq?page=" + page : "/mobile/overview"),
+          {
+            headers: { Authorization: "Bearer " + session.current },
+            credentials: "omit",
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) throw Error();
         const report = await response.json();
-        if (report.demo !== false || !Array.isArray(report.metrics))
+        if (
+          report.demo !== false ||
+          (iq
+            ? report.product !== "iq" || !Array.isArray(report.studies)
+            : !Array.isArray(report.metrics))
+        )
           throw Error();
         if (generation.current === id) {
-          setData(report);
+          setData({ ...report, page });
           setStamp(new Date().toLocaleTimeString());
         }
       } finally {
@@ -585,7 +658,7 @@ function Session() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f4f7fb" }}>
       {data ? (
-        <Summary
+        <Dashboard
           session={session}
           data={data}
           busy={busy}
@@ -600,18 +673,21 @@ function Session() {
             { flexGrow: 1, justifyContent: "center" },
           ]}
         >
-          <Text style={s.meta}>MEDOPS GLOBAL</Text>
-          <Text style={s.title}>Your practice at a glance</Text>
+          <Text style={s.meta}>{iq ? "MEDOPS IQ" : "MEDOPS GLOBAL"}</Text>
+          <Text style={s.title}>
+            {iq ? "Payer review overview" : "Your practice at a glance"}
+          </Text>
           <Text style={s.body}>
-            Review balances, open queues and quality work. Operators can update
-            claims and escalate reviews. Use the full workspace for approvals.
+            {iq
+              ? "Monitor assigned studies without downloading member records."
+              : "Review balances, open queues and quality work. Operators can update claims and escalate reviews. Use the full workspace for approvals."}
           </Text>
           {configured ? (
             <Button
               title={busy ? "Connecting…" : "Sign in with your organization"}
               disabled={busy}
               selected
-              onPress={load}
+              onPress={() => load()}
             />
           ) : (
             <Text style={s.body}>Organization sign-in is not configured.</Text>
@@ -622,7 +698,24 @@ function Session() {
               selected
               onPress={() => {
                 session.current = "demo";
-                setData(sample);
+                setData(
+                  iq
+                    ? {
+                        demo: true,
+                        role: "director",
+                        studies: [
+                          {
+                            product: "Quality",
+                            year: "2025",
+                            target: "DEMO-Q",
+                            phase: "Reading",
+                            reads: 15,
+                            cases: 12,
+                          },
+                        ],
+                      }
+                    : sample,
+                );
               }}
             />
           )}

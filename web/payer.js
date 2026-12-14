@@ -129,6 +129,11 @@ function display(s) {
         h += form("receipt", "Reconcile external receipt", upload);
     }
     h += "</details>";
+    if (s.document_count)
+      h +=
+        "<p>" +
+        s.document_count +
+        " linked document versions. Review the original documents in Medplum.</p>";
     if (Object.keys(s.task_status).length)
       h += "<p>Provider tasks · " + esc(JSON.stringify(s.task_status)) + "</p>";
     if (
@@ -141,8 +146,8 @@ function display(s) {
         form("provider", "Send or check task", upload) +
         "</details>";
   }
-  if (s.report) {
-    const m = s.report.results;
+  if (s.metrics) {
+    const m = s.metrics;
     if (m.holds.length)
       h +=
         "<ul>" +
@@ -176,7 +181,10 @@ function display(s) {
       (m.threshold_met
         ? "Internal thresholds met."
         : "Internal thresholds missed.") +
-      " No external certification is implied.</p><button data-export>Download aggregate evidence</button>";
+      " No external certification is implied.</p>";
+    if (s.can_export)
+      h +=
+        '<button data-export>Download aggregate evidence</button><label>Check previously issued evidence<input data-verify type="file" accept=".json"></label>';
   }
   if (role === "director" && s.phase !== "Stopped") {
     if (s.phase === "Protocol") h += form("approve", "Approve protocol");
@@ -280,32 +288,59 @@ async function load() {
           "</details>";
   $("studies").innerHTML =
     d.studies.map(display).join("") || "<p>No studies on this page.</p>";
-  document.querySelectorAll("article").forEach((a, i) => {
+  document.querySelectorAll("#studies article").forEach((a, i) => {
     const s = d.studies[i];
     a.querySelectorAll("form").forEach((f) => {
       f.dataset.id = s.id;
       f.dataset.revision = s.revision;
     });
     const b = a.querySelector("[data-export]");
-    if (b)
-      b.onclick = () => {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(
-          new Blob(
-            [
-              JSON.stringify(
-                { report: s.report, scope: s.scope_hash, audit: s.audit },
-                null,
-                2,
-              ),
-            ],
-            { type: "application/json" },
-          ),
+    if (b) {
+      const check = async (operation, document) =>
+        api(
+          { operation, id: s.id, revision: s.revision, document },
+          "/reports",
         );
-        link.download = "iq-" + s.id.slice(0, 12) + ".json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      const stale = async () => {
+        $("studies").replaceChildren();
+        $("alert").textContent =
+          "Evidence unavailable or out of date. Review the current authorization.";
+        await load().catch(fail);
       };
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const issued = await check("issue");
+          if (!b.isConnected) return;
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(
+            new Blob([JSON.stringify(issued, null, 2)], {
+              type: "application/json",
+            }),
+          );
+          link.download = "iq-" + s.id.slice(0, 12) + ".json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        } catch {
+          await stale();
+        } finally {
+          b.disabled = false;
+        }
+      };
+      a.querySelector("[data-verify]").onchange = async (e) => {
+        try {
+          const result = await check(
+            "verify",
+            JSON.parse(await e.target.files[0].text()),
+          );
+          if (result.valid)
+            $("alert").textContent =
+              "Verified against the current study. Retrospective use only.";
+        } catch {
+          await stale();
+        }
+      };
+    }
   });
   $("pages").innerHTML =
     (page ? '<button data-delta="-1">Previous</button>' : "") +

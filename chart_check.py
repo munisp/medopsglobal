@@ -219,3 +219,18 @@ assert b"payer_iq:create_app()" in payer and b"STRIPE" not in payer and b"main:a
 print("PASS standalone payer service")
 
 assert all(k in payer for k in (b"IQ_MEDPLUM_SECRET",b"IQ_STEWARD_KEY",b"IQ_MFA_ACR",b"IQ_RECEIPT_KEY"))
+
+batch = subprocess.check_output([
+    "helm", "template", "iq-payer", "deploy/iq-payer", "--set-string",
+    "tenant=test,contractEnd=2027-01-01,runtimeSecret=payer-runtime,settlementSecret=posting-key,image=example.invalid/iq@sha256:" + "a"*64
+    + ",batch.inputClaim=source,batch.outputClaim=results,batch.keySecret=worker-key,batch.manifest=" + "b"*64,
+    "--set", "batch.enabled=true"
+])
+objects = list(yaml.safe_load_all(batch))
+for obj in objects:
+    k.validate(obj,"1.32.0",strict=True)
+job = next(obj for obj in objects if obj["kind"]=="Job")
+assert job["spec"]["completionMode"]=="Indexed"
+assert "worker-key" in str(job) and "posting-key" not in str(job) and "payer-runtime" not in str(job)
+assert "posting-key" in str(next(obj for obj in objects if obj["kind"]=="Deployment"))
+print("PASS indexed payer workers and settlement key isolation")

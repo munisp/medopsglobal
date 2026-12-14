@@ -99,7 +99,30 @@ def exchange(c, r, task_id=None):
             "entered-in-error",
         )
     )
+    docs = []
+    allowed = r.get("documents", {})
+    require(isinstance(allowed, dict) and len(allowed) <= 10)
+    if allowed:
+        require(
+            status == "completed" and task_id and len(result["output"]) == len(allowed)
+        )
+        seen = set()
+        for output in result["output"]:
+            ref = output["valueReference"]["reference"]
+            kind, doc_id = ref.split("/")
+            require(
+                kind == "DocumentReference" and doc_id in allowed and doc_id not in seen
+            )
+            seen.add(doc_id)
+            doc = c.read(kind, rid(doc_id))
+            linked(doc, subject)
+            require(
+                doc["content"] and rid(doc["meta"]["versionId"]) == rid(allowed[doc_id])
+            )
+            require(doc["custodian"]["reference"] == job["owner"]["reference"])
+            docs.append(dict(fingerprint=digest(doc), version=allowed[doc_id]))
     return dict(
+        documents=docs,
         task=rid(result["id"]),
         status=status,
         version=rid(result["meta"]["versionId"]),

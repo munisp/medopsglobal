@@ -36,7 +36,7 @@
           "</button></form>"
         : "") +
       data.months
-        .map(({ report: r, statement: i }, index) => {
+        .map(({ report: r, statement: i, ledger: l }, index) => {
           const v = r.totals,
             den = v.met + v.gaps;
           return (
@@ -91,7 +91,23 @@
                 money(i.total_cents) +
                 '</p><button data-print="' +
                 index +
-                '">Download statement</button>'
+                '">Download statement</button>' +
+                "<p>" +
+                esc(l.state) +
+                " · Balance " +
+                money(l.balance_cents) +
+                " · " +
+                l.sequence +
+                " postings</p><small>" +
+                esc(l.invoice) +
+                "</small>" +
+                (role === "sponsor"
+                  ? '<form data-op="post" data-row="' +
+                    index +
+                    '"><label>Signed settlement event' +
+                    upload +
+                    "</label><button>Reconcile settlement</button></form>"
+                  : "")
               : role === "compliance" && r.classification === "retrospective"
                 ? '<form data-op="approve" data-row="' +
                   index +
@@ -137,6 +153,11 @@
         }
         const { plan, month, measure } = data.months[f.dataset.row].report;
         const p = { plan, month, measure, action: f.dataset.op };
+        if (p.action === "post") {
+          if (!confirm("Post this signed settlement to the statement?")) return;
+          await call("/portfolio", { ...p, packet: await json(f) });
+          return await showPortfolio(page);
+        }
         if (p.action === "approve") {
           if (!confirm("Approve this month's statement?")) return;
           await call("/portfolio", { ...p, contract: await json(f) });

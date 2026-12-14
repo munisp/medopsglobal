@@ -59,10 +59,12 @@ def snapshot(dsn):
             "iq_roles",
             "iq_roster",
             "iq_access",
+            "iq_report_events",
             "iq_trail",
             "lab_runs",
             "iq_months",
             "iq_invoices",
+            "iq_postings",
         ):
             rows = c.execute(
                 "SELECT row_to_json(t)::text FROM " + name + " t ORDER BY 1"

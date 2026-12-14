@@ -17,7 +17,11 @@ def run(dsn):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     authority = Ed25519PrivateKey.generate()
     steward = Ed25519PrivateKey.generate()
+    settlement = Ed25519PrivateKey.generate()
     cfg = dict(
+        IQ_SETTLEMENT_KEY=base64.b64encode(
+            settlement.public_key().public_bytes_raw()
+        ).decode(),
         IQ_MFA_ACR="2",
         IQ_STEWARD_KEY=base64.b64encode(
             steward.public_key().public_bytes_raw()
@@ -42,7 +46,15 @@ def run(dsn):
     ):
         app = payer_iq.create_app()
 
-        def call(role, p=None, tenant="pilot", aud="medops-iq", actor=None, acr="2"):
+        def call(
+            role,
+            p=None,
+            tenant="pilot",
+            aud="medops-iq",
+            actor=None,
+            acr="2",
+            path="/studies",
+        ):
             token = jwt.encode(
                 dict(
                     iss=issuer,
@@ -58,7 +70,7 @@ def run(dsn):
             )
             c = app.test_client()
             return c.open(
-                "/studies",
+                path,
                 method="POST" if p else "GET",
                 json=p,
                 headers={"Authorization": "Bearer " + token, "X-Demo-Role": "director"},
@@ -174,8 +186,11 @@ def run(dsn):
                 key,
                 algorithm="RS256",
             )
-            return app.test_client().post(
-                "/portfolio", json=body, headers={"Authorization": "Bearer " + token}
+            return app.test_client().open(
+                "/portfolio",
+                method="POST" if body else "GET",
+                json=body,
+                headers={"Authorization": "Bearer " + token},
             )
 
         post = dict(action="import", packet=sign(steward, report))
@@ -199,8 +214,78 @@ def run(dsn):
             contract=sign(authority, contract),
         )
         assert portfolio("sponsor", bill).status_code == 403
-        assert portfolio("compliance", bill).json["total_cents"] == 180000
+        statement = portfolio("compliance", bill).json
+        assert statement["total_cents"] == 180000
+
+        def settle(seq, cents, kind="payment", original=None, role="sponsor"):
+            event = dict(
+                type="iq-posting-v1",
+                kind=kind,
+                tenant="pilot",
+                plan="Example",
+                month="2025-12",
+                currency="USD",
+                event=digest(["payment", seq]),
+                seq=seq,
+                day=statement["issued"],
+                amount_cents=cents,
+                invoice=digest(statement),
+                original=original,
+            )
+            return portfolio(
+                role,
+                dict(
+                    action="post",
+                    plan="Example",
+                    month="2025-12",
+                    packet=sign(settlement, event),
+                ),
+            )
+
+        assert settle(1, 100, role="compliance").status_code == 403
+        assert settle(1, 180001).status_code == 422
+        assert settle(1, 10000).json["balance_cents"] == 170000
+        assert settle(1, 10000).json["sequence"] == 1
+        assert settle(1, 9000).status_code == 422 and settle(3, 9000).status_code == 422
+        original = digest(["payment", 1])
+        assert settle(2, 10001, "refund", original).status_code == 422
+        assert settle(2, 5000, "refund", original).json["balance_cents"] == 175000
+        assert settle(3, 5000, "credit").json["balance_cents"] == 170000
+        assert settle(4, 170000).json["state"] == "Settled"
         assert portfolio("compliance", bill).status_code == 409
+
+        assert (
+            portfolio("sponsor", None).json["months"][0]["ledger"]["balance_cents"] == 0
+        )
+        with psycopg.connect(dsn) as conn:
+            original = conn.execute("SELECT body FROM iq_invoices").fetchone()[0]
+            changed = json.loads(original)
+            changed["statement"]["unit_cents"] += 1
+            conn.execute("UPDATE iq_invoices SET body=%s", (json.dumps(changed),))
+        assert portfolio("sponsor", None).status_code == 422
+        with psycopg.connect(dsn) as conn:
+            conn.execute("UPDATE iq_invoices SET body=%s", (original,))
+        if os.environ.get("IQ_LOCAL_LOAD") == "1":
+
+            def sample(i):
+                start = time.monotonic()
+                resp = call("reader1")
+                assert (
+                    resp.status_code == 200
+                    and len(resp.json["studies"][0]["queue"]) == 12
+                )
+                return 1000 * (time.monotonic() - start)
+
+            for workers in (1, 16, 32):
+                with ThreadPoolExecutor(workers) as pool:
+                    latencies = sorted(pool.map(sample, range(256)))
+                print(
+                    "local signed study GET",
+                    workers,
+                    "workers 256 requests p95 ms",
+                    round(latencies[243], 2),
+                    flush=True,
+                )
 
         def submit(role):
             return call(
@@ -219,6 +304,38 @@ def run(dsn):
             assert sorted(pool.map(submit, ["reader1", "reader2"])) == [200, 409]
         with psycopg.connect(dsn) as db:
             assert db.execute("SELECT count(*) FROM iq_trail").fetchone() == (3,)
+        rev = 3
+        for role in ("reader1", "reader2"):
+            for member in call(role).json["studies"][0]["queue"]:
+                result = call(
+                    role,
+                    dict(
+                        action="read",
+                        member=member,
+                        id=s["id"],
+                        revision=rev,
+                        label="Gap",
+                        ticket="fixture",
+                    ),
+                )
+                assert result.status_code == 200
+                rev += 1
+        issue = dict(operation="issue", revision=rev, id=s["id"])
+        doc = call("director", issue, path="/reports")
+        assert doc.status_code == 200
+        verify = dict(issue, operation="verify", document=doc.json)
+        assert call("director", verify, path="/reports").json["valid"]
+        assert (
+            call(
+                "director", dict(action="stop", revision=rev, id=s["id"], ticket="stop")
+            ).status_code
+            == 200
+        )
+        assert call("director", verify, path="/reports").status_code == 403
+        assert call("director", issue, path="/reports").status_code == 403
+        print(
+            "PASS signed settlement, complete study, report verification and revocation"
+        )
         print(
             "PASS PostgreSQL, signed JWT, claim isolation, role pinning, concurrent revision and audit integrity"
         )

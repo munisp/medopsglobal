@@ -47,6 +47,11 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ .Values.receiptSecret | quote }}, key: IQ_RECEIPT_KEY}
             {{- end }}
+            {{- if .Values.settlementSecret }}
+            - name: IQ_SETTLEMENT_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.settlementSecret | quote }}, key: IQ_SETTLEMENT_KEY}
+            {{- end }}
           resources:
             requests: {cpu: 250m, memory: 384Mi}
             limits: {cpu: "2", memory: 1Gi}
