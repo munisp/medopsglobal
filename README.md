@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Company setup and first 90 days](docs/COMPANY.md) · [Regional deployment and recovery](deploy/digitalocean/README.md)
+
 [Launch workstreams and external access checklist](docs/IQ-LAUNCH.md)
 
 [Payer release register and clinical validation program](docs/IQ-RELEASE.md)

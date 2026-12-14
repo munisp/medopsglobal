@@ -4,7 +4,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.exceptions import InvalidSignature
 from deploy.digitalocean import recovery, pair
-import outreach, prospects
+import outreach, prospects, prospect_feed
 
 
 def enc(v):
@@ -94,6 +94,30 @@ class Commercial(unittest.TestCase):
         self.assertTrue(
             demo["synthetic"] and demo["sample_measures"] and not demo["release"]
         )
+
+    def test_package(self):
+        k = Ed25519PrivateKey.generate()
+        row = {
+            "Entity Type Code": "2",
+            "NPI": "1234567890",
+            "Provider Organization Name (Legal Business Name)": "Fixture PT",
+            "Provider Business Practice Location Address State Name": "MD",
+            "Healthcare Provider Taxonomy Code_1": "test",
+            "phone": "excluded",
+        }
+        rows = list(
+            prospects.organizations(
+                [row, row, {**row, "Entity Type Code": "1", "NPI": "2345678901"}],
+                {"MD"},
+                {"test"},
+            )
+        )
+        self.assertEqual(len(rows), 1)
+        doc = prospect_feed.package(rows, "ops", "rep", 1, self.t, k)
+        payload = base64.b64decode(doc["payload"])
+        k.public_key().verify(base64.b64decode(doc["signature"]), payload)
+        self.assertNotIn(b"phone", payload)
+        self.assertEqual(json.loads(payload)["rows"], rows)
 
     def test_signed_batch(self):
         k = Ed25519PrivateKey.generate()

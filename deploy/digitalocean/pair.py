@@ -2,7 +2,6 @@
 
 import subprocess as sp, json, argparse, re, time
 from pathlib import Path
-import yaml
 
 CHART = Path(__file__).resolve().parents[1] / "iq-payer"
 
@@ -103,7 +102,7 @@ def process(config, install):
             site=site["region"],
             peerSite=config[peer]["region"],
         )
-        values = yaml.safe_dump(v)
+        values = json.dumps(v)
         opts = [
             name,
             str(CHART),
