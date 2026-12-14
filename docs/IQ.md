@@ -1,5 +1,7 @@
 # MedOps IQ operator guide
 
+For the separate payer-only application, see [MedOps IQ for payers](IQ-PAYER.md). The shared suite described below remains available.
+
 [Population Intelligence and the synthetic review exercise](POPULATION-INTELLIGENCE.md)
 
 See the [production handoff](LAUNCH.md) for mandatory product qualifications, the initial pilot and release checks.

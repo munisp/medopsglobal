@@ -1,0 +1,57 @@
+{{- if not (regexMatch "^.+@sha256:[0-9a-f]{64}$" .Values.image) }}{{ fail "Use a digest-pinned image" }}{{ end }}
+{{- if not (regexMatch "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" .Values.contractEnd) }}{{ fail "Set the payer contract expiration" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {app: {{ .Release.Name }}}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}, product: medops-iq}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: iq
+          image: {{ .Values.image | quote }}
+          command: ["gunicorn","--no-control-socket","--workers","3","--threads","4","--bind","0.0.0.0:8080","payer_iq:create_app()"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: MODE, value: deployed}
+            - {name: IMAGE, value: {{ .Values.image | quote }}}
+            - {name: IQ_TENANT, value: {{ required "Tenant required" .Values.tenant | quote }}}
+            - {name: IQ_CONTRACT_END, value: {{ .Values.contractEnd | quote }}}
+            {{- range $key := list "DATABASE_URL" "COOKIE_KEY" "OIDC_ISSUER" "OIDC_SECRET" "PUBLIC_URL" "MEDOPS_IQ_AUTHORITY" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ required "Dedicated runtime Secret required" $.Values.runtimeSecret | quote }}, key: {{ $key }}}
+            {{- end }}
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          livenessProbe:
+            httpGet: {path: /, port: http}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes:
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector: {app: {{ .Release.Name }}}
+  ports: [{name: http, port: 80, targetPort: http}]

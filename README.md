@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Standalone MedOps IQ payer service](docs/IQ-PAYER.md) · [Clinical validation pilot and certification packet](docs/IQ-PILOT.md)
+
 [Medplum FHIR R4 exchange and deployment](docs/MEDPLUM.md)
 
 [Revenue operations and competitive gap register](docs/REVENUE-OPERATIONS.md) · [Simulation and load evidence](docs/revenue-validation.json)

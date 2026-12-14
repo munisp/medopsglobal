@@ -1,0 +1,281 @@
+const $ = (id) => document.getElementById(id);
+let page = 0,
+  role = "sponsor",
+  demo = false,
+  busy = false;
+const names = {
+  sponsor: "Study sponsor",
+  director: "Clinical director",
+  reader1: "Reviewer A",
+  reader2: "Reviewer B",
+  adjudicator: "Adjudicator",
+  compliance: "Compliance lead",
+};
+const esc = (x) =>
+  String(x)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const options = (xs) =>
+  xs.map((x) => "<option>" + esc(x) + "</option>").join("");
+const ticket =
+  '<label>Evidence reference<input required name="ticket" pattern="[a-zA-Z0-9_.\\-]{1,64}" placeholder="Reference only"></label>';
+function form(action, title, fields = ticket) {
+  return (
+    '<form data-action="' +
+    action +
+    '">' +
+    fields +
+    "<button " +
+    (action === "stop" ? 'class="stop"' : "") +
+    ">" +
+    title +
+    "</button></form>"
+  );
+}
+function display(s) {
+  const r = s.scope;
+  let h =
+    "<article><div><h2>" +
+    esc(r.plan + " · " + r.target) +
+    '</h2><mark class="' +
+    (["Held", "Stopped"].includes(s.phase) ? "hold" : "") +
+    '">' +
+    s.phase +
+    "</mark></div><p>" +
+    esc([r.segment, r.year, r.product, r.version, r.protocol].join(" · ")) +
+    "</p>";
+  if (s.restricted) return h + "Assigned to another reviewer.</article>";
+  if (s.reads !== undefined) {
+    h +=
+      "<dl>" +
+      [
+        ["Members", s.cases],
+        ["Chart reads", s.reads + " / " + 2 * s.cases],
+        ["Adjudicated", s.resolved],
+        ...Object.entries(s.distribution),
+      ]
+        .map(
+          ([k, v]) =>
+            "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>",
+        )
+        .join("") +
+      '</dl><progress aria-label="Completed chart reads" max="' +
+      2 * s.cases +
+      '" value="' +
+      s.reads +
+      '"></progress><p>' +
+      esc(s.evidence) +
+      "</p>";
+  }
+  if (s.queue?.length) {
+    h +=
+      "<p>Review the authorized source chart for each member. Record uncertainty if evidence is missing.</p>" +
+      form(
+        role === "adjudicator" ? "resolve" : "read",
+        "Save final reading",
+        "<label>Member · " +
+          s.queue.length +
+          ' remaining<select name="member">' +
+          options(s.queue) +
+          '</select></label><label>Independent finding<select required name="label"><option value="">Select finding</option>' +
+          options(s.labels) +
+          "</select></label>" +
+          ticket,
+      );
+  } else if (s.reads === undefined)
+    h += "<p>No readings assigned at this stage.</p>";
+  if (s.report) {
+    const m = s.report.results;
+    if (m.holds.length)
+      h +=
+        "<ul>" +
+        m.holds.map((v) => "<li>" + esc(v) + "</li>").join("") +
+        "</ul>";
+    h +=
+      "<p>" +
+      m.agreed +
+      " of " +
+      m.cases +
+      " paired readings agreed · " +
+      m.unresolved +
+      ' unresolved</p><div class="table"><table><thead><tr><th>Outcome</th><th>Reference</th><th>Predicted</th><th>Precision lower bound</th><th>Recall lower bound</th></tr></thead><tbody>' +
+      m.by_class
+        .map(
+          (row) =>
+            "<tr><td>" +
+            esc(row.label) +
+            "</td><td>" +
+            row.actual +
+            "</td><td>" +
+            row.predicted +
+            "</td><td>" +
+            row.precision_lower / 100 +
+            "%</td><td>" +
+            row.recall_lower / 100 +
+            "%</td></tr>",
+        )
+        .join("") +
+      "</tbody></table></div><p>95% Wilson intervals. Zero denominator blocks acceptance. " +
+      (m.threshold_met
+        ? "Internal thresholds met."
+        : "Internal thresholds missed.") +
+      " No external certification is implied.</p><button data-export>Download aggregate evidence</button>";
+  }
+  if (role === "director" && s.phase !== "Stopped") {
+    if (s.phase === "Protocol") h += form("approve", "Approve protocol");
+    if (s.phase === "Decision") h += form("accept", "Record clinical sign-off");
+    h += form("stop", "Stop study");
+  }
+  if (role === "compliance" && s.phase === "Accepted")
+    h += form(
+      "evidence",
+      "Verify packet",
+      '<label>Signed evidence packet<input type="file" required name="packet" accept=".json"></label>',
+    );
+  return h + "</article>";
+}
+async function api(body) {
+  const response = await fetch("/studies?page=" + page, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(demo ? { "X-Demo-Role": role } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (response.status === 401) {
+    location.assign("/login");
+    throw Error("Sign in required.");
+  }
+  if (!response.ok)
+    throw Error(
+      response.status === 409
+        ? "Study changed or already exists. Refresh before continuing."
+        : "Check your access, protocol, evidence and required fields.",
+    );
+  return response.json();
+}
+function fail(e) {
+  $("alert").textContent = e.message;
+}
+async function load() {
+  const d = await api();
+  demo = d.demo;
+  role = d.role;
+  $("profile").innerHTML = demo
+    ? '<select aria-label="Training role">' +
+      Object.entries(names)
+        .map(
+          ([v, n]) =>
+            '<option value="' +
+            v +
+            '" ' +
+            (role === v ? "selected" : "") +
+            ">" +
+            n +
+            "</option>",
+        )
+        .join("") +
+      "</select>"
+    : names[role] + ' <button id="logout">Sign out</button>';
+  if (demo)
+    $("profile").firstChild.onchange = (e) => {
+      role = e.target.value;
+      load().catch(fail);
+    };
+  else
+    $("logout").onclick = async () => {
+      await fetch("/logout", { method: "POST" });
+      location.replace("/login");
+    };
+  $("context").textContent = demo
+    ? "Synthetic training · Switch roles to rehearse the review. Training cannot authorize release."
+    : d.tenant + " · Retrospective review only";
+  $("controls").innerHTML =
+    role !== "sponsor"
+      ? ""
+      : demo
+        ? form("open", "Load training cohort", "")
+        : "<details><summary>Start a validation study</summary><p>Use an approved pseudonymous plan cohort. Minimum 300 records and 50 per reference class. Agreement and per-class precision and recall lower bounds must reach 90%. Any unresolved outcome blocks acceptance.</p>" +
+          form(
+            "open",
+            "Freeze cohort",
+            '<label>Product<select name="product">' +
+              options(["Quality", "Risk"]) +
+              '</select></label><label>Measure or prior category<input name="target" required></label><label>Protocol ID<input name="protocol" required></label><label>Plan cohort<input type="file" name="cohort" required accept=".json"></label><label>Signed intake authorization<input type="file" name="authorization" required accept=".json"></label>',
+          ) +
+          "</details>";
+  $("studies").innerHTML =
+    d.studies.map(display).join("") || "<p>No studies on this page.</p>";
+  document.querySelectorAll("article").forEach((a, i) => {
+    const s = d.studies[i];
+    a.querySelectorAll("form").forEach((f) => {
+      f.dataset.id = s.id;
+      f.dataset.revision = s.revision;
+    });
+    const b = a.querySelector("[data-export]");
+    if (b)
+      b.onclick = () => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob(
+            [
+              JSON.stringify(
+                { report: s.report, scope: s.scope_hash, audit: s.audit },
+                null,
+                2,
+              ),
+            ],
+            { type: "application/json" },
+          ),
+        );
+        link.download = "iq-" + s.id.slice(0, 12) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+  });
+  $("pages").innerHTML =
+    (page ? '<button data-delta="-1">Previous</button>' : "") +
+    '<button data-delta="0">Refresh</button>' +
+    (d.more ? '<button data-delta="1">Next</button>' : "");
+}
+$("pages").onclick = (e) => {
+  if (e.target.dataset.delta) {
+    page += Number(e.target.dataset.delta);
+    load().catch(fail);
+  }
+};
+document.onsubmit = async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const f = e.target;
+  const p = {
+    ...Object.fromEntries(new FormData(f)),
+    action: f.dataset.action,
+    id: f.dataset.id,
+    revision: Number(f.dataset.revision),
+  };
+  if (p.action !== "open" && !confirm("Record this decision permanently?"))
+    return;
+  busy = true;
+  try {
+    for (const field of ["cohort", "packet", "authorization"])
+      if (p[field]) {
+        try {
+          p[field] = JSON.parse(await p[field].text());
+        } catch {
+          throw Error("Select a valid JSON file.");
+        }
+      }
+    await api(p);
+    $("alert").textContent = "";
+    await load();
+  } catch (err) {
+    fail(err);
+  } finally {
+    busy = false;
+  }
+};
+load().catch(fail);

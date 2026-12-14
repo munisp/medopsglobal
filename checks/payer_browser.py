@@ -1,0 +1,60 @@
+"""Exercise only the disposable training server."""
+
+import os, tempfile, threading
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+from payer_iq import create_app
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+    server = make_server("127.0.0.1", 0, create_app(demo_db=tmp + "/db"))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(
+        executable_path=os.getenv("CHROME_BIN"), args=["--no-sandbox"]
+    )
+    page = browser.new_page(viewport={"width": 1280, "height": 920})
+    page.set_default_timeout(4500)
+    page.on("dialog", lambda d: d.accept())
+    page.goto("http://127.0.0.1:" + str(server.server_port))
+    page.get_by_text("Load training cohort").click()
+    page.locator("mark").wait_for()
+    page.select_option("#profile select", "director")
+    page.fill("[name=ticket] >> nth=0", "protocol")
+    page.get_by_text("Approve protocol").click()
+    page.get_by_text("Reading", exact=True).wait_for()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.select_option("#profile select", "reader1")
+    page.wait_for_selector("select[name=member]")
+    assert not page.locator("dl").count()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    for role in ("reader1", "reader2"):
+        if role == "reader2":
+            page.select_option("#profile select", role)
+        for i in range(12):
+            page.wait_for_selector("select[name=member]")
+            member = page.input_value("select[name=member]")
+            page.select_option(
+                "select[name=label]", "Gap" if int(member[1:]) <= 6 else "Met"
+            )
+            page.fill("input[name=ticket]", "fixture")
+            with page.expect_response(
+                lambda r: "/studies" in r.url and r.request.method == "GET"
+            ) as resp:
+                page.get_by_text("Save final reading").click()
+            assert resp.value.ok
+            (
+                page.wait_for_selector("select[name=label]", state="hidden")
+                if i == 11
+                else page.wait_for_function(
+                    "document.querySelector('select[name=label]').value===''"
+                )
+            )
+    page.get_by_text("Held", exact=True).wait_for()
+    page.select_option("#profile select", "director")
+    page.wait_for_selector("table")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    with page.expect_download() as file:
+        page.get_by_text("Download aggregate evidence").click()
+    assert '"M1"' not in file.value.path().read_text()
+    print("PASS desktop + mobile, 24 blinded reads, synthetic hold, aggregate export")
+    browser.close()
+    server.shutdown()

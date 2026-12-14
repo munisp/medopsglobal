@@ -1,0 +1,4 @@
+apiVersion: v2
+name: medops-iq
+version: 0.1.0
+description: Dedicated retrospective payer validation workspace

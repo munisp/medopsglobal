@@ -12,7 +12,7 @@ def init(q):
     )
 
 
-def install(app, db, issuer):
+def install(app, db, issuer, client_id=d.slug):
     if not issuer:
         return
     origin = os.environ["PUBLIC_URL"].rstrip("/")
@@ -21,12 +21,12 @@ def install(app, db, issuer):
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_NAME=d.slug + "-session",
+        SESSION_COOKIE_NAME=client_id + "-session",
     )
     oauth = OAuth(app)
     oidc = oauth.register(
         "realm",
-        client_id=d.slug,
+        client_id=client_id,
         client_secret=os.environ["OIDC_SECRET"],
         server_metadata_url=issuer + "/.well-known/openid-configuration",
         client_kwargs={"scope": "openid profile", "code_challenge_method": "S256"},
@@ -47,7 +47,7 @@ def install(app, db, issuer):
         destination = request.args.get("portal")
         session["destination"] = (
             "/portal.html?role=" + destination
-            if destination in ("patient", "provider", "payer")
+            if client_id == d.slug and destination in ("patient", "provider", "payer")
             else "/"
         )
         return oidc.authorize_redirect(origin + "/callback")
