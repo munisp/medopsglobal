@@ -3,7 +3,7 @@ from pathlib import Path
 from werkzeug.exceptions import Forbidden
 from contextlib import contextmanager
 from flask import Flask, request, jsonify, send_from_directory, abort
-import pop_review, command_center, simulation_lab
+import pop_review, command_center, simulation_lab, revenue_api
 import regulatory, pathways, iq_operations, iq_bridge, certification, chart_intelligence, population, outreach
 import domain as d
 import suite, assurance, clinical_links, autonomy
@@ -64,6 +64,7 @@ with db() as q:
     experience.init(q)
     command_center.init(q)
     simulation_lab.init(q)
+    revenue_api.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
@@ -79,7 +80,7 @@ def local_demo():
         abort(403)
 
 
-def identity(portal=None):
+def identity(portal=None, revenue=False):
     if not issuer and portal:
         return "sandbox", "demo-" + portal, [portal]
     if not issuer:
@@ -95,6 +96,13 @@ def identity(portal=None):
             options={"require": ["exp", "sub", "tenant"]},
         )
         roles = claims["resource_access"][d.slug]["roles"]
+        if "revenue_partner" in roles:
+            if (
+                not revenue or set(roles) != {"revenue_partner"}
+                or not isinstance(claims["tenant"], str) or not claims["tenant"]
+            ):
+                abort(403)
+            return claims["tenant"], claims["sub"], roles
         if (
             not isinstance(claims["tenant"], str)
             or not claims["tenant"]
@@ -963,6 +971,7 @@ def products_for(tenant):
 
 
 simulation_lab.install(app, db, lambda: identity(), products_for)
+revenue_api.install(app, db, lambda: identity(revenue=True) if issuer else identity(), products_for, bool(issuer))
 
 command_center.install(
     app,

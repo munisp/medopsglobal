@@ -369,6 +369,11 @@ with sync_playwright() as p:
                 page.wait_for_selector('[data-name="Workforce"][open]')
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert not errors, errors
+                open_page("RevenueOps")
+                page.click("#revSample")
+                page.wait_for_selector("#revOutput table")
+                assert "$65.00" in page.locator("#revOutput").inner_text()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 open_page("Lab")
                 page.click("#labForm button.primary")
                 page.wait_for_selector("#labHistory",timeout=15000)
@@ -381,6 +386,7 @@ with sync_playwright() as p:
                 page.locator("#labReport h2",has_text="Eligibility screening").first.wait_for(timeout=15000)
                 page.locator("#labReport summary",has_text="Longitudinal chart examples").click()
                 assert "Year summary" in page.locator("#labReport").inner_text()
+                assert "shadow evaluation" in page.locator("#cycleTrial").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert not errors, errors
                 page.context.set_offline(True)

@@ -648,6 +648,7 @@
       if (tab === "Advisor") showAdvisor();
       if (tab === "Command") showCommand();
       if (tab === "Lab") showSimulation();
+      if (tab === "RevenueOps") showRevenueOps();
       if (tab === "Map") map();
       if (tab === "Sharing") sharing();
       if (tab === "Alerts") alerts();

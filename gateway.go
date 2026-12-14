@@ -55,7 +55,7 @@ func main() {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 3000000)
-		if r.URL.Path == "/command" {
+		if r.URL.Path == "/command" || r.URL.Path == "/revenue" {
 			if r.Method == http.MethodPost {
 				actions.ServeHTTP(w, r)
 				return

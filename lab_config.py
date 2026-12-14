@@ -4,6 +4,8 @@ from lab_market import SIZES
 # default, min and max. Dollar amounts are monthly unless specified.
 FIELDS = dict(
     staff=(6, 0, 500),
+    proposal_bps=(400, -10000, 10000),
+    pursuit_cost=(1200, 0, 1000000),
     inflow=(110, 0, 50000),
     lag=(22, 0, 90),
     virtual_users=(5000, 5000, 20000),

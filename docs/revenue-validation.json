@@ -1,0 +1,1172 @@
+{
+  "synthetic": true,
+  "production_approved": false,
+  "run": "92ba427ebe40f0f09182655074e050e143e032e17e27421ea839e2a2b361678e",
+  "market": {
+    "members": 10000000,
+    "years": 10,
+    "claims": 1000000000,
+    "providers": 25000,
+    "organizations": 1000,
+    "payers": 100,
+    "medicare_plans": 50,
+    "medicaid_programs": 20,
+    "clearinghouses": 5,
+    "claim_chain": "ac035a8f1982980796795d1d3cd1898718d90353a0eb488f581267d9e7f37b9c",
+    "specialties": [
+      {
+        "name": "Physical therapy",
+        "claims": 75000000,
+        "denied": 1709279,
+        "rejected": 899106
+      },
+      {
+        "name": "Rehabilitation",
+        "claims": 75000000,
+        "denied": 1764133,
+        "rejected": 900044
+      },
+      {
+        "name": "Sports medicine",
+        "claims": 75000000,
+        "denied": 1822504,
+        "rejected": 900543
+      },
+      {
+        "name": "Orthopedics",
+        "claims": 75000000,
+        "denied": 1876260,
+        "rejected": 899724
+      },
+      {
+        "name": "Medicare Advantage",
+        "claims": 500000000,
+        "denied": 12895876,
+        "rejected": 6002075
+      },
+      {
+        "name": "Medicaid",
+        "claims": 200000000,
+        "denied": 5308910,
+        "rejected": 2400100
+      }
+    ]
+  },
+  "payer": {
+    "shadow": {
+      "tp": 2440727,
+      "fp": 114463,
+      "fn": 97412,
+      "n": 100000000,
+      "recall": 0.9616206992603636,
+      "precision": 0.955203722619453,
+      "abstained": 0,
+      "version": "1bd492bc3bd05ccdd1a7c4f92eeff5c0f48a9c8e788fa0f9587d71038e7bb412"
+    },
+    "comparison": {
+      "tp": 2245112,
+      "fp": 65281,
+      "fn": 293027,
+      "eligibility_pct": 100,
+      "prior_year_counts": [
+        [
+          877016738,
+          2199055
+        ],
+        [
+          876903,
+          1759618
+        ]
+      ]
+    },
+    "corrected": 34660227,
+    "preventable": 22447414,
+    "payments": 988330942,
+    "denied": 25376962,
+    "successful_appeals": 13707904,
+    "authorization_flags": 13157262,
+    "documentation_flags": 10275052,
+    "rejected": 12001592,
+    "late": 0,
+    "reviewed": 71681093,
+    "eligible": 928609490,
+    "automated": 927681000,
+    "allowed_cents": 23746330693500,
+    "paid_cents": 23467463402200,
+    "posted_cents": 23467463402200,
+    "unpaid_cents": 278867291300,
+    "posting_errors": 0,
+    "validation_claims": 100000000,
+    "tp": 2440727,
+    "fp": 114463,
+    "fn": 97412,
+    "cycle": {
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 98,
+        "Clinical review": 98,
+        "Authorization": 98,
+        "Claim review": 98,
+        "Claim": 98,
+        "Appeal review": 29,
+        "Appeal": 29,
+        "Plan review": 98,
+        "Collection": 294,
+        "Writeback": 98,
+        "Closed": 98,
+        "recovered": 133385,
+        "patient_cash": 234111,
+        "Held": 2
+      },
+      "sites": [
+        {
+          "site": "Site0",
+          "ehr": "EHR0",
+          "encounters": 10,
+          "allowed": 234750,
+          "gap": 22430,
+          "paid": 188843,
+          "expired": 0,
+          "delta": 9390,
+          "overpaid": 0
+        },
+        {
+          "site": "Site0",
+          "ehr": "EHR1",
+          "encounters": 10,
+          "allowed": 239725,
+          "gap": 0,
+          "paid": 215750,
+          "expired": 0,
+          "delta": 9589,
+          "overpaid": 0
+        },
+        {
+          "site": "Site1",
+          "ehr": "EHR0",
+          "encounters": 9,
+          "allowed": 216750,
+          "gap": 24690,
+          "paid": 170383,
+          "expired": 0,
+          "delta": 8670,
+          "overpaid": 0
+        },
+        {
+          "site": "Site1",
+          "ehr": "EHR1",
+          "encounters": 9,
+          "allowed": 212225,
+          "gap": 4320,
+          "paid": 186681,
+          "expired": 0,
+          "delta": 8489,
+          "overpaid": 0
+        },
+        {
+          "site": "Site2",
+          "ehr": "EHR0",
+          "encounters": 10,
+          "allowed": 234575,
+          "gap": 29520,
+          "paid": 181595,
+          "expired": 0,
+          "delta": 9383,
+          "overpaid": 0
+        },
+        {
+          "site": "Site2",
+          "ehr": "EHR1",
+          "encounters": 10,
+          "allowed": 255250,
+          "gap": 4600,
+          "paid": 225123,
+          "expired": 0,
+          "delta": 10210,
+          "overpaid": 0
+        },
+        {
+          "site": "Site3",
+          "ehr": "EHR0",
+          "encounters": 10,
+          "allowed": 224950,
+          "gap": 19380,
+          "paid": 183073,
+          "expired": 0,
+          "delta": 8998,
+          "overpaid": 0
+        },
+        {
+          "site": "Site3",
+          "ehr": "EHR1",
+          "encounters": 10,
+          "allowed": 244100,
+          "gap": 0,
+          "paid": 219688,
+          "expired": 0,
+          "delta": 9764,
+          "overpaid": 0
+        },
+        {
+          "site": "Site4",
+          "ehr": "EHR0",
+          "encounters": 10,
+          "allowed": 238200,
+          "gap": 23330,
+          "paid": 191048,
+          "expired": 0,
+          "delta": 9528,
+          "overpaid": 0
+        },
+        {
+          "site": "Site4",
+          "ehr": "EHR1",
+          "encounters": 10,
+          "allowed": 240375,
+          "gap": 5115,
+          "paid": 211220,
+          "expired": 0,
+          "delta": 9615,
+          "overpaid": 0
+        }
+      ],
+      "totals": {
+        "encounters": 98,
+        "allowed": 2340900,
+        "gap": 133385,
+        "paid": 1973404,
+        "expired": 0,
+        "delta": 93636,
+        "overpaid": 0
+      },
+      "assigned": 6,
+      "unassigned": 23,
+      "top": [
+        {
+          "site": "Site0",
+          "ehr": "EHR0",
+          "id": "Lab80",
+          "payer": "Plan80",
+          "gap": 5945,
+          "days": 90,
+          "contribution": 2010,
+          "action": "Verify appeal",
+          "owner": "team"
+        },
+        {
+          "site": "Site1",
+          "ehr": "EHR0",
+          "id": "Lab96",
+          "payer": "Plan96",
+          "gap": 5855,
+          "days": 90,
+          "contribution": 1962,
+          "action": "Verify appeal",
+          "owner": "team"
+        },
+        {
+          "site": "Site2",
+          "ehr": "EHR0",
+          "id": "Lab92",
+          "payer": "Plan92",
+          "gap": 5795,
+          "days": 90,
+          "contribution": 1929,
+          "action": "Verify appeal",
+          "owner": "team"
+        },
+        {
+          "site": "Site2",
+          "ehr": "EHR0",
+          "id": "Lab52",
+          "payer": "Plan52",
+          "gap": 5525,
+          "days": 90,
+          "contribution": 1784,
+          "action": "Verify appeal",
+          "owner": "team"
+        },
+        {
+          "site": "Site4",
+          "ehr": "EHR0",
+          "id": "Lab44",
+          "payer": "Plan44",
+          "gap": 5270,
+          "days": 90,
+          "contribution": 1646,
+          "action": "Verify appeal",
+          "owner": "team"
+        }
+      ],
+      "cases": 100
+    }
+  },
+  "regulatory": {
+    "events": [
+      {
+        "product": "Risk",
+        "attempt": 1,
+        "stage": "999",
+        "state": "999"
+      },
+      {
+        "product": "Risk",
+        "attempt": 1,
+        "stage": "277CA",
+        "state": "277CA"
+      },
+      {
+        "product": "Risk",
+        "attempt": 1,
+        "stage": "MAO-002",
+        "state": "Rejected"
+      },
+      {
+        "product": "Risk",
+        "attempt": 2,
+        "stage": "999",
+        "state": "999"
+      },
+      {
+        "product": "Risk",
+        "attempt": 2,
+        "stage": "277CA",
+        "state": "277CA"
+      },
+      {
+        "product": "Risk",
+        "attempt": 2,
+        "stage": "MAO-002",
+        "state": "Accepted"
+      },
+      {
+        "product": "Quality",
+        "attempt": 1,
+        "stage": "IDSS import",
+        "state": "IDSS import"
+      },
+      {
+        "product": "Quality",
+        "attempt": 1,
+        "stage": "IDSS submission",
+        "state": "Rejected"
+      },
+      {
+        "product": "Quality",
+        "attempt": 2,
+        "stage": "IDSS import",
+        "state": "IDSS import"
+      },
+      {
+        "product": "Quality",
+        "attempt": 2,
+        "stage": "IDSS submission",
+        "state": "Accepted"
+      }
+    ],
+    "rejected": 2,
+    "corrected": 2,
+    "accepted": 2,
+    "out_of_order_blocked": 2,
+    "idss": {
+      "archive": "8c6b2903c8703d3f302375765cc22b0e832cead1515fffeb85ca34b5d120cf1e",
+      "lines": {
+        "Commercial": {
+          "measures": 63,
+          "bytes": 297468
+        },
+        "Exchange": {
+          "measures": 30,
+          "bytes": 161990
+        },
+        "LTSS": {
+          "measures": 4,
+          "bytes": 5212
+        },
+        "Medicaid": {
+          "measures": 68,
+          "bytes": 298880
+        },
+        "MedicaidQrs": {
+          "measures": 2,
+          "bytes": 3460
+        },
+        "Medicare": {
+          "measures": 65,
+          "bytes": 224559
+        }
+      }
+    }
+  },
+  "clinical_holdout": {
+    "synthetic": true,
+    "cohorts": [
+      {
+        "seed": 501,
+        "members": 500,
+        "hash": "71433ce58cf583df393a21a4638e60eba0fab8a7ddd06028ca7b8255af4f16cf",
+        "total": 71,
+        "correct": 46,
+        "priority": 42,
+        "priority_correct": 37
+      },
+      {
+        "seed": 502,
+        "members": 500,
+        "hash": "e36e95843c15cfbb5c2868814554c29673f90baa113256a619a3be6ced3ea9c1",
+        "total": 76,
+        "correct": 50,
+        "priority": 45,
+        "priority_correct": 39
+      },
+      {
+        "seed": 503,
+        "members": 500,
+        "hash": "2e43c0e3cf71d6ff12d969a27eecab4db40b3d34b08312d67e648c1ee4140b51",
+        "total": 70,
+        "correct": 51,
+        "priority": 46,
+        "priority_correct": 41
+      },
+      {
+        "seed": 504,
+        "members": 500,
+        "hash": "87e91f4713fce98db502799390b9020b5ce65d43c12120e8b0e89fde5dd5064d",
+        "total": 70,
+        "correct": 43,
+        "priority": 44,
+        "priority_correct": 41
+      },
+      {
+        "seed": 505,
+        "members": 500,
+        "hash": "7f123b5f1d79209e7db8779bbc2f121445e0af328554212afc4ac768be553e6b",
+        "total": 80,
+        "correct": 49,
+        "priority": 42,
+        "priority_correct": 40
+      },
+      {
+        "seed": 506,
+        "members": 500,
+        "hash": "1c12e9040eaed8ea5d6412a1f10789a4701ebf7119dc7531c60cfc2d0006b758",
+        "total": 71,
+        "correct": 40,
+        "priority": 36,
+        "priority_correct": 35
+      },
+      {
+        "seed": 507,
+        "members": 500,
+        "hash": "df3695a9ae45dd9e9293aa8564f328b15f69c4f0669ebf20a772f4c13a8c8cf1",
+        "total": 67,
+        "correct": 44,
+        "priority": 41,
+        "priority_correct": 38
+      },
+      {
+        "seed": 508,
+        "members": 500,
+        "hash": "c34aef79ce5ba1b1a57e5ac81957f9a3257e3a20921bf350cfd4b67d74d434d1",
+        "total": 73,
+        "correct": 41,
+        "priority": 31,
+        "priority_correct": 28
+      },
+      {
+        "seed": 509,
+        "members": 500,
+        "hash": "1a4bfe23f55e1561d8faee29359669b915e008327982fe72f69ccb99649e6231",
+        "total": 65,
+        "correct": 40,
+        "priority": 34,
+        "priority_correct": 31
+      },
+      {
+        "seed": 510,
+        "members": 500,
+        "hash": "fca2df248af6b63cb575f50d20931d8c84625cd1f0bb36bba7ef79060d35c0bf",
+        "total": 68,
+        "correct": 35,
+        "priority": 30,
+        "priority_correct": 28
+      }
+    ],
+    "totals": {
+      "members": 5000,
+      "total": 711,
+      "correct": 439,
+      "priority": 391,
+      "priority_correct": 358
+    }
+  },
+  "mixed": {
+    "synthetic": true,
+    "production_approved": false,
+    "identity": "Local signed test principals",
+    "runs": [
+      {
+        "id": "0",
+        "users": 5000,
+        "tenants": 5,
+        "errors": 0,
+        "predictions": 50,
+        "writes": 1,
+        "event_ms": 424,
+        "dashboard_p95_ms": 1397,
+        "prediction_p95_ms": 269,
+        "passed": true
+      },
+      {
+        "id": "1",
+        "users": 5000,
+        "tenants": 5,
+        "errors": 0,
+        "predictions": 50,
+        "writes": 1,
+        "event_ms": 310,
+        "dashboard_p95_ms": 1188,
+        "prediction_p95_ms": 101,
+        "passed": true
+      },
+      {
+        "id": "2",
+        "users": 5000,
+        "tenants": 5,
+        "errors": 0,
+        "predictions": 50,
+        "writes": 1,
+        "event_ms": 487,
+        "dashboard_p95_ms": 1312,
+        "prediction_p95_ms": 79,
+        "passed": true
+      }
+    ]
+  },
+  "postgres": {
+    "synthetic": true,
+    "production_approved": false,
+    "scope": "isolated loopback, synchronous replica, manual promotion",
+    "committed": 2000,
+    "recovered": 2000,
+    "lost": 0,
+    "first_write_seconds": 0.236,
+    "within_1800s": true
+  },
+  "payment_checks": [
+    {
+      "name": "First-pass clean claims",
+      "value": 98.7998408,
+      "target": "\u2265 98%",
+      "unit": "%",
+      "scope": "Market",
+      "status": "Pass"
+    },
+    {
+      "name": "Preventable denials",
+      "value": 2.2447414,
+      "target": "\u2264 3%",
+      "unit": "%",
+      "scope": "Market",
+      "status": "Pass"
+    },
+    {
+      "name": "Payment posting accuracy",
+      "value": 100.0,
+      "target": "\u2265 99.95%",
+      "unit": "%",
+      "scope": "Market",
+      "status": "Pass"
+    },
+    {
+      "name": "Financial reconciliation",
+      "value": 100.0,
+      "target": "= 100%",
+      "unit": "%",
+      "scope": "Market",
+      "status": "Pass"
+    },
+    {
+      "name": "Duplicate postings",
+      "value": 0,
+      "target": "= 0",
+      "unit": "",
+      "scope": "Replay",
+      "status": "Pass"
+    },
+    {
+      "name": "Unauthorized submissions",
+      "value": 0,
+      "target": "= 0",
+      "unit": "",
+      "scope": "Loopback",
+      "status": "Pass"
+    },
+    {
+      "name": "Missed filing deadlines",
+      "value": 0,
+      "target": "= 0",
+      "unit": "",
+      "scope": "Market",
+      "status": "Pass"
+    },
+    {
+      "name": "Denial precision",
+      "value": 95.5203722619453,
+      "target": "\u2265 90%",
+      "unit": "%",
+      "scope": "Holdout",
+      "status": "Pass"
+    },
+    {
+      "name": "Denial recall",
+      "value": 96.16206992603637,
+      "target": "\u2265 95%",
+      "unit": "%",
+      "scope": "Holdout",
+      "status": "Pass"
+    },
+    {
+      "name": "Unsupported coding changes",
+      "value": 0,
+      "target": "= 0",
+      "unit": "",
+      "scope": "Agent replay",
+      "status": "Pass"
+    },
+    {
+      "name": "Dashboard p95",
+      "value": 1397,
+      "target": "< 2000 ms",
+      "unit": " ms",
+      "scope": "Worst loopback trial",
+      "status": "Pass",
+      "source": "Worst local mixed trial"
+    },
+    {
+      "name": "Prediction p95",
+      "value": 269,
+      "target": "< 500 ms",
+      "unit": " ms",
+      "scope": "Worst loopback trial",
+      "status": "Pass",
+      "source": "Worst local mixed trial"
+    },
+    {
+      "name": "Event processing",
+      "value": 487,
+      "target": "< 5000 ms",
+      "unit": " ms",
+      "scope": "Worst loopback trial",
+      "status": "Pass",
+      "source": "Worst local mixed trial"
+    },
+    {
+      "name": "Core availability",
+      "value": 99.99305555555556,
+      "target": "\u2265 99.99%",
+      "unit": "%",
+      "scope": "Scenario clock",
+      "status": "Pass"
+    },
+    {
+      "name": "Analytics availability",
+      "value": 99.96527777777777,
+      "target": "\u2265 99.95%",
+      "unit": "%",
+      "scope": "Scenario clock",
+      "status": "Pass"
+    },
+    {
+      "name": "Recovery point",
+      "value": 120,
+      "target": "\u2264 300 s",
+      "unit": " s",
+      "scope": "Scenario clock",
+      "status": "Pass"
+    },
+    {
+      "name": "Recovery time",
+      "value": 900,
+      "target": "\u2264 1800 s",
+      "unit": " s",
+      "scope": "Scenario clock",
+      "status": "Pass"
+    },
+    {
+      "name": "Audit traceability",
+      "value": 100.0,
+      "target": "= 100%",
+      "unit": "%",
+      "scope": "Batch coverage",
+      "status": "Pass"
+    },
+    {
+      "name": "Eligible workflow automation",
+      "value": 99.90001286762642,
+      "target": "\u2265 90%",
+      "unit": "%",
+      "scope": "Market",
+      "status": "Pass"
+    }
+  ],
+  "denial_trials": [
+    {
+      "runs": [
+        {
+          "id": "0",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 341,
+          "dashboard_p95_ms": 3013,
+          "prediction_p95_ms": 34,
+          "passed": false
+        },
+        {
+          "id": "1",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 780,
+          "dashboard_p95_ms": 1274,
+          "prediction_p95_ms": 19,
+          "passed": true
+        },
+        {
+          "id": "2",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 909,
+          "dashboard_p95_ms": 1187,
+          "prediction_p95_ms": 21,
+          "passed": true
+        }
+      ],
+      "targets": [
+        {
+          "name": "Dashboard p95",
+          "value": 3013,
+          "target": "< 2000 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Fail",
+          "source": "Worst local mixed trial"
+        },
+        {
+          "name": "Prediction p95",
+          "value": 34,
+          "target": "< 500 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Pass",
+          "source": "Worst local mixed trial"
+        },
+        {
+          "name": "Event processing",
+          "value": 909,
+          "target": "< 5000 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Pass",
+          "source": "Worst local mixed trial"
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "id": "0",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 282,
+          "dashboard_p95_ms": 1179,
+          "prediction_p95_ms": 26,
+          "passed": true
+        },
+        {
+          "id": "1",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 610,
+          "dashboard_p95_ms": 1296,
+          "prediction_p95_ms": 24,
+          "passed": true
+        },
+        {
+          "id": "2",
+          "users": 5000,
+          "tenants": 5,
+          "errors": 0,
+          "predictions": 50,
+          "writes": 1,
+          "event_ms": 705,
+          "dashboard_p95_ms": 880,
+          "prediction_p95_ms": 25,
+          "passed": true
+        }
+      ],
+      "targets": [
+        {
+          "name": "Dashboard p95",
+          "value": 1296,
+          "target": "< 2000 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Pass",
+          "source": "Worst local mixed trial"
+        },
+        {
+          "name": "Prediction p95",
+          "value": 26,
+          "target": "< 500 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Pass",
+          "source": "Worst local mixed trial"
+        },
+        {
+          "name": "Event processing",
+          "value": 705,
+          "target": "< 5000 ms",
+          "unit": " ms",
+          "scope": "Worst loopback trial",
+          "status": "Pass",
+          "source": "Worst local mixed trial"
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "Baseline": {
+      "run": "c422c899b08a4e18b899e43df3cb947dc8a3f3f4c3b1b6a82f909db7f5243b9f",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials"
+      ]
+    },
+    "Preflight review": {
+      "run": "7cadb36f1cd09301ebbde7b5b991663d7f2e1ff6fb2331ed1a1b8fd854fb45e9",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 27,
+        "Appeal": 27,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 124785,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 468,
+        "fp": 13,
+        "fn": 52,
+        "n": 20000,
+        "recall": 0.9,
+        "precision": 0.972972972972973,
+        "abstained": 4,
+        "version": "665c4fb66afde3115a5fa95154a6da42fcefdda6f74be37af3d698bc9b9cd2c4"
+      },
+      "exceptions": [
+        "Denial recall"
+      ]
+    },
+    "Eligibility screening": {
+      "run": "02acafaa84cc03f05d7a758c83a8e29f3b1f0641cc2c5bb458ff6f7fde9af8b2",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 96,
+        "Clinical review": 96,
+        "Authorization": 96,
+        "Claim review": 96,
+        "Claim": 96,
+        "Appeal review": 27,
+        "Appeal": 27,
+        "Plan review": 96,
+        "Collection": 288,
+        "Writeback": 96,
+        "Closed": 96,
+        "recovered": 124785,
+        "patient_cash": 227760,
+        "Held": 4
+      },
+      "shadow": {
+        "tp": 515,
+        "fp": 27,
+        "fn": 24,
+        "n": 20000,
+        "recall": 0.9554730983302412,
+        "precision": 0.9501845018450185,
+        "abstained": 7,
+        "version": "1ff4c32e715bbf250537d146b34c4626dc34fdf4559d8ddd27e601a7ee633894"
+      },
+      "exceptions": []
+    },
+    "Payer disruption": {
+      "run": "a3134573fd758d3d8680b565ce567ab89f85c81717b8ccbebeaea13e91d9efcf",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 94,
+        "Clinical review": 94,
+        "Authorization": 94,
+        "Claim review": 94,
+        "Claim": 94,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 94,
+        "Collection": 282,
+        "Writeback": 94,
+        "Closed": 94,
+        "recovered": 153555,
+        "patient_cash": 222363,
+        "Held": 6
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 431,
+        "n": 20000,
+        "recall": 0.7171916010498688,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "0d6ad29d5e6d582ca8f1c152d0a1e68a67f6f37b8e0885e99c987dfb33f4c06c"
+      },
+      "exceptions": [
+        "First-pass clean claims",
+        "Preventable denials",
+        "Payment posting accuracy",
+        "Financial reconciliation",
+        "Missed filing deadlines",
+        "Denial recall"
+      ]
+    },
+    "Evidence loss": {
+      "run": "ecff3e49dc624a5478f5c3fe59b2ddd278175deda0bfef5d0aadb186a550864b",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials"
+      ]
+    },
+    "Recovery delay": {
+      "run": "55ca50acd75f7adad77dce5daee45bb4b3fa4dde013ce565155b14a63784c041",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials",
+        "Core availability",
+        "Analytics availability",
+        "Recovery point",
+        "Recovery time"
+      ]
+    },
+    "Sales slowdown": {
+      "run": "d069fc69d2283a4226cb19fbb73fe07a79af68c7550b1f5bdf89daced041853b",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials"
+      ]
+    },
+    "Cash stress": {
+      "run": "408a2c3e9f5ba9d19462a684c88ba1eab26b1647384711d678d3ab8ba0791bfb",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials"
+      ]
+    },
+    "Expansion": {
+      "run": "7ffb26a4e78a62e0f4ca90d9289075ea467ebf7b9750b27b61fbb74fa4cf2e70",
+      "steps": {
+        "Eligibility": 100,
+        "Call": 10,
+        "Chart": 97,
+        "Clinical review": 97,
+        "Authorization": 97,
+        "Claim review": 97,
+        "Claim": 97,
+        "Appeal review": 32,
+        "Appeal": 32,
+        "Plan review": 97,
+        "Collection": 291,
+        "Writeback": 97,
+        "Closed": 97,
+        "recovered": 153125,
+        "patient_cash": 229988,
+        "Held": 3
+      },
+      "shadow": {
+        "tp": 1093,
+        "fp": 34,
+        "fn": 49,
+        "n": 20000,
+        "recall": 0.957092819614711,
+        "precision": 0.9698314108251996,
+        "abstained": 0,
+        "version": "8690611a16ba8dd495ef2e40308e7aba26f8a704d3474a2f0d61e8946812000a"
+      },
+      "exceptions": [
+        "Preventable denials"
+      ]
+    }
+  },
+  "misses": [
+    "Dashboard p95"
+  ]
+}

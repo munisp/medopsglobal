@@ -1,6 +1,6 @@
 """Synthetic-only market stream. Each member has a stable provider, plan and chart."""
 
-import hashlib
+import hashlib, denial_model
 import numpy as np
 from cms_v28 import digest
 
@@ -25,6 +25,8 @@ def simulate(p):
     benefits = np.random.default_rng(p["seed"] + 105)
     secondary = np.zeros((2, 2), dtype=np.int64)
     control = np.zeros(3, dtype=np.int64)
+    shared = np.zeros((2, 4800), dtype=np.int64)
+    predicted = np.zeros(4, dtype=np.int64)
     hist = np.zeros((2, 2400), dtype=np.int64)
     chain = hashlib.sha256()
     events = []
@@ -32,6 +34,15 @@ def simulate(p):
     for year in range(years):
         # Freeze training before generating the final year.
         if year == years - 1:
+            groups = {j: shared[:, j * 8 : j * 8 + 8].T.tolist() for j in range(600)}
+            shared_table = denial_model.table(groups)
+            lookup = np.array(
+                [
+                    p if p is not None else -1
+                    for j in range(600)
+                    for p, n in shared_table[j]
+                ]
+            )
             eligibility_model = (secondary[1] + 1) / (secondary[0] + 2) >= 0.5
             eligibility_model &= secondary[0] > 0
             forecast = (hist[1] + 1) / (hist[0] + 2) >= 0.5
@@ -77,7 +88,12 @@ def simulate(p):
                     )
                     base = np.where(mismatch, 8000, np.rint(normal))
                 denied = draws[3] < np.where(auth | docs, 9720, base)
+                features = group * 8 + auth.astype(np.int32) + docs * 2
+                if observed is not None:
+                    features += observed * 4
                 if year < years - 1:
+                    shared[0] += np.bincount(features, minlength=4800)
+                    shared[1] += np.bincount(features[denied], minlength=4800)
                     hist[0] += np.bincount(risk, minlength=2400)
                     hist[1] += np.bincount(risk[denied], minlength=2400)
                     if observed is not None:
@@ -87,6 +103,14 @@ def simulate(p):
                             observed[clean & denied], minlength=2
                         )
                 else:
+                    probability = lookup[features]
+                    candidate = probability >= 0.5
+                    predicted += [
+                        (candidate & denied).sum(),
+                        (candidate & ~denied).sum(),
+                        (~candidate & denied).sum(),
+                        (probability < 0).sum(),
+                    ]
                     pred = forecast[risk]
                     control += [
                         (pred & denied).sum(),
@@ -166,6 +190,21 @@ def simulate(p):
                         i = visit * 10 + j
                         events.append(
                             dict(
+                                features=dict(
+                                    zip(
+                                        denial_model.FLAGS,
+                                        [
+                                            bool(auth[i]),
+                                            bool(docs[i]),
+                                            bool(observed is not None and observed[i]),
+                                        ],
+                                    )
+                                ),
+                                risk=(
+                                    float(probability[i])
+                                    if probability[i] >= 0
+                                    else None
+                                ),
                                 claim=f"SIM{year}-{visit}-{i}",
                                 member=int(ids[i]),
                                 payer=int(payer[i]),
@@ -241,6 +280,11 @@ def simulate(p):
         ),
     )
     payer = dict(
+        shadow=dict(
+            **denial_model.metrics(*map(int, predicted[:3]), members * 10),
+            abstained=int(predicted[3]),
+            version=digest(shared_table),
+        ),
         comparison=dict(
             tp=int(control[0]),
             fp=int(control[1]),

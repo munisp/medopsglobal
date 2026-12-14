@@ -1,5 +1,7 @@
 # MedOps Global
 
+[Revenue operations and competitive gap register](docs/REVENUE-OPERATIONS.md) · [Simulation and load evidence](docs/revenue-validation.json)
+
 [Simulation Lab validation and pilot requirements](docs/SIMULATION-VALIDATION.md) · [Screening and mixed-load results](docs/simulation-validation.json)
 
 [Simulation Lab walkthrough and limits](docs/SIMULATION-LAB.md) · [Synthetic acceptance results](docs/simulation-lab-results.json)

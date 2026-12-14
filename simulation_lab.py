@@ -9,7 +9,7 @@ from lab_config import parameters, PRESETS, FIELDS
 from lab_market import simulate, commercial
 import lab_engines as engines
 
-VERSION = "lab-2"
+VERSION = "lab-3"
 NAMES = [
     "Healthcare market",
     "Payers",
@@ -151,6 +151,9 @@ def workload(p, runs):
 def run(inputs, measurements=None):
     p = parameters(inputs)
     market, payer, sample = simulate(p)
+    import lab_revenue
+
+    payer["cycle"] = lab_revenue.rehearse(sample, p)
     plan, clinic = engines.clinical(p)
     operations = commercial(p)
     twin = engines.cash(p, market, payer)

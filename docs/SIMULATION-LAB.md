@@ -1,5 +1,7 @@
 # MedOps IQ Simulation Lab
 
+The [revenue workflow campaign](REVENUE-OPERATIONS.md) adds a second model and a supervised workflow rehearsal to the payer engine. Use the new report for the observed dashboard miss.
+
 See the [second validation run](SIMULATION-VALIDATION.md) for the Eligibility screening preset, clinical prioritization, aggregate inputs, multi-tenant trials and failover rehearsal.
 
 **Decision use** — Rehearse staffing, submission failures, review policies and subscription economics before an authorized pilot. Experiments are deterministic for a given seed and software version, except measured HTTP timings. All lab reports carry synthetic true and production_approved false. No part of the lab issues a production permit or submits claims.

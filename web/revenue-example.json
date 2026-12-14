@@ -1,0 +1,82 @@
+{
+  "rates": "payer,code,start,end,source,method,rate,percent,secondary,authorization,limit,filing_days,documents\nPlan0,SIM0,2020-01-01,2039-12-31,Schedule,Unit,10000,10000,10000,yes,4,90,Note Plan\n",
+  "data": {
+    "as_of": "2026-02-11",
+    "uplift_bps": 400,
+    "success_bps": 7000,
+    "cost": 1100,
+    "capacity": {
+      "Reviewer": 1
+    },
+    "encounters": [
+      {
+        "id": "T0",
+        "site": "Site0",
+        "ehr": "EHR0",
+        "payer": "Plan0",
+        "service": "2026-01-01",
+        "lines": [
+          {
+            "code": "SIM0",
+            "charge": 20000,
+            "units": 1,
+            "paid": 9000,
+            "responsibility": 1000,
+            "other": 0
+          }
+        ]
+      },
+      {
+        "id": "T1",
+        "site": "Site1",
+        "ehr": "EHR1",
+        "payer": "Plan0",
+        "service": "2026-01-01",
+        "lines": [
+          {
+            "code": "SIM0",
+            "charge": 20000,
+            "units": 1,
+            "paid": 5000,
+            "responsibility": 1000,
+            "other": 0
+          }
+        ]
+      },
+      {
+        "id": "T2",
+        "site": "Site0",
+        "ehr": "EHR0",
+        "payer": "Plan0",
+        "service": "2026-01-01",
+        "lines": [
+          {
+            "code": "SIM0",
+            "charge": 20000,
+            "units": 1,
+            "paid": 6500,
+            "responsibility": 1000,
+            "other": 0
+          }
+        ]
+      },
+      {
+        "id": "T3",
+        "site": "Site1",
+        "ehr": "EHR1",
+        "payer": "Plan0",
+        "service": "2026-01-01",
+        "lines": [
+          {
+            "code": "SIM0",
+            "charge": 20000,
+            "units": 1,
+            "paid": 9000,
+            "responsibility": 1000,
+            "other": 0
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -32,6 +32,10 @@ def server():
         lambda: False,
     )
 
+    import revenue_api
+
+    revenue_api.install(app, main.db, identity, main.products_for, False)
+
     @app.get("/fixture")
     def fixture():
         tenant, actor, _ = identity()
@@ -62,7 +66,7 @@ def server():
     return app
 
 
-def drive(url, db, key, number, n, mix, start):
+def drive(url, db, key, number, n, mix, start, denial=False):
     return asyncio.run(
         trial(
             url,
@@ -72,11 +76,12 @@ def drive(url, db, key, number, n, mix, start):
             n,
             mix,
             start,
+            denial,
         )
     )
 
 
-async def trial(url, db, keys, number, n, mix, start):
+async def trial(url, db, keys, number, n, mix, start, denial=False):
     import aiohttp
 
     headers = [{"Lab-Trial": keys.dumps(i)} for i in range(n)] + [
@@ -104,6 +109,25 @@ async def trial(url, db, keys, number, n, mix, start):
         def tick():
             return time.monotonic_ns() // 1000000
 
+        if denial and mix == 2:
+            from cms_v28 import digest
+            import denial_model
+
+            cells = denial_model.table(
+                {digest(["Plan", "PT"]): [[100, 95 if i else 1] for i in range(8)]}
+            )
+            model = dict(version=digest(cells), cells=cells)
+            payload = [
+                dict(
+                    op="predict",
+                    model=model,
+                    payer="Plan",
+                    specialty="PT",
+                    features=dict(zip(denial_model.FLAGS, [False, False, bool(i % 2)])),
+                )
+                for i in range(50)
+            ]
+
         async def one(i, op):
             await gate.wait()
             t = tick()
@@ -124,6 +148,17 @@ async def trial(url, db, keys, number, n, mix, start):
                             r.status == 200
                             and z["run"] == runs[i % 5]
                             and len(z["agents"]) == 12
+                        )
+                elif op == "predict" and denial:
+                    async with s.post(
+                        url + "/revenue", headers=headers[i], json=payload[i]
+                    ) as r:
+                        z = await r.json()
+                        data["ok"] = (
+                            r.status == 200
+                            and z["version"] == model["version"]
+                            and z["review"] == bool(i % 2)
+                            and z["shadow"] is True
                         )
                 elif op == "predict":
                     async with s.post(
@@ -169,7 +204,7 @@ async def trial(url, db, keys, number, n, mix, start):
         return await asyncio.gather(*tasks)
 
 
-def execute(n=5000):
+def execute(n=5000, denial=False):
     if not 50 <= n <= 5000:
         raise ValueError("Invalid client count")
     with tempfile.TemporaryDirectory() as root:
@@ -239,6 +274,7 @@ def execute(n=5000):
                                     n,
                                     mix,
                                     begin + (0.12 if mix == 2 else 0),
+                                    denial,
                                 )
                                 for mix in range(3)
                             ]
@@ -270,11 +306,16 @@ def execute(n=5000):
         synthetic=True,
         production_approved=False,
         identity="Local signed test principals",
+        predictor="Pre-filing denial" if denial else "Payment",
         runs=rows,
     )
 
 
 if __name__ == "__main__":
-    report = execute()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--denial", action="store_true")
+    report = execute(denial=parser.parse_args().denial)
     print(json.dumps(report, indent=2))
     raise SystemExit(0 if all(r["passed"] for r in report["runs"]) else 2)

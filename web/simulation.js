@@ -2,6 +2,8 @@
   const labels = {
     seed: "Scenario seed",
     staff: "Practice staff",
+    proposal_bps: "Proposed rate change (bps)",
+    pursuit_cost: "Cost per appeal (cents)",
     inflow: "Daily claims",
     lag: "Payment delay (days)",
     eligibility_pct: "Eligibility signal coverage (%)",
@@ -110,6 +112,8 @@
           "Practice and payer",
           [
             "staff",
+            "proposal_bps",
+            "pursuit_cost",
             "inflow",
             "lag",
             "eligibility_pct",
@@ -290,6 +294,42 @@
             ) +
             "</section>"
           : "";
+        const cycle = e.Payers.cycle,
+          shadow = e.Payers.shadow;
+        const pct = (v) =>
+          v == null ? "Insufficient labels" : (v * 100).toFixed(2) + "%";
+        const trial =
+          cycle && shadow
+            ? '<section class="viz" id="cycleTrial"><h2>Revenue workflow rehearsal</h2><p>' +
+              cycle.cases +
+              ' synthetic encounters with injected short payments and scripted receipts. Collections assume successful appeals and installment settlement.</p><dl class="lab-stats">' +
+              card("Closed", cycle.steps.Closed || 0) +
+              card("Held", cycle.steps.Held || 0) +
+              card(
+                "Simulated recovery",
+                money((cycle.steps.recovered || 0) / 100),
+              ) +
+              card("Proposal impact", money(cycle.totals.delta / 100)) +
+              card("Assigned", cycle.assigned) +
+              card("Needs staff", cycle.unassigned) +
+              '</dl><h3>Pre-filing model · shadow evaluation</h3><p>Scored separately on the final year. Review cases with insufficient evidence.</p><dl class="lab-stats">' +
+              card("Recall", pct(shadow.recall)) +
+              card("Precision", pct(shadow.precision)) +
+              card("Abstained", shadow.abstained) +
+              card("Claims", shadow.n.toLocaleString()) +
+              "</dl><details><summary>Highest-ranked recovery opportunities</summary>" +
+              table(
+                ["Case", "Site", "Variance", "Expected contribution", "Owner"],
+                cycle.top.map((x) => [
+                  x.id,
+                  x.site,
+                  money(x.gap / 100),
+                  money(x.contribution / 100),
+                  x.owner || "Unassigned",
+                ]),
+              ) +
+              "</details></section>"
+            : "";
         const failed = r.checks.filter((x) => x.status === "Fail");
         const pending = r.checks.filter((x) => x.status === "Untested").length;
         const other = older?.engines["Company operations"].monthly.at(-1);
@@ -387,6 +427,7 @@
             ]),
           ) +
           "</section>" +
+          trial +
           comparison +
           assessment +
           '<section class="viz"><h2>Market and agent findings</h2>' +
