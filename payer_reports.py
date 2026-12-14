@@ -35,11 +35,7 @@ def current(q, s, rev, actor, role, t, demo, tenant):
     require(allowed(s, t) and rev == len(s["audit"]))
     if not demo:
         payer_protocol.verify(s["scope"], s["authorization"], t, s["provenance"])
-    rows = q(
-        "SELECT event FROM iq_trail WHERE tenant=? AND id=? ORDER BY rev",
-        (tenant, s["id"]),
-    ).fetchall()
-    return payer_audit.verify(s, [json.loads(row[0]) for row in rows])
+    return s["audit"][-1]["hash"]
 
 
 def install(app, db, identity, tenant, demo, clock):
@@ -72,7 +68,7 @@ def install(app, db, identity, tenant, demo, clock):
             try:
                 require(row)
                 rev = row[0]
-                s = json.loads(row[1])
+                s = payer_audit.checked(q, tenant, ident, rev, row[1])
                 require(s["id"] == ident)
                 audit = current(q, s, rev, actor, role, clock(), demo, tenant)
                 if rev != body["revision"]:

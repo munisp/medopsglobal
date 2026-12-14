@@ -128,3 +128,54 @@ def exchange(c, r, task_id=None):
         version=rid(result["meta"]["versionId"]),
         receipt=digest(result),
     )
+
+
+def followup(s, t):
+    items = []
+    for key, task in s.get("provider_tasks", {}).items():
+        if task.get("reviewed"):
+            continue
+        due = dt.date.fromisoformat(task.get("due", s["opened"]))
+        status = task["status"]
+        complete = status == "completed" and bool(task.get("documents"))
+        if complete:
+            action = "Review returned evidence"
+        elif status in ("failed", "cancelled", "rejected", "entered-in-error"):
+            action = "Escalate to director"
+        elif status == "completed":
+            action = "Obtain signed document authorization"
+        else:
+            action = "Check provider status"
+        items.append(
+            dict(
+                key=key,
+                task=task["task"],
+                status=status,
+                action=action,
+                due=str(due),
+                overdue=t >= due,
+                can_review=complete,
+            )
+        )
+    return sorted(items, key=lambda item: (item["due"], item["key"]))
+
+
+def refresh(s, grant, t):
+    tasks = s.setdefault("provider_tasks", {})
+    key = digest([grant["member"], grant["provider"], grant["patient"]])
+    prior = tasks.get(key, {})
+    require(prior or s["phase"] == "Reading")
+    updated = exchange(client(), grant, prior.get("task"))
+    if prior.get("documents"):
+        require(updated["documents"], "Repeat the signed document scope")
+    updated["due"] = prior.get(
+        "due",
+        str(min(t + dt.timedelta(days=2), dt.date.fromisoformat(grant["expires"]))),
+    )
+    if (
+        prior.get("reviewed")
+        and updated["receipt"] == prior["receipt"]
+        and updated["documents"] == prior["documents"]
+    ):
+        updated["reviewed"] = prior["reviewed"]
+    tasks[key] = updated

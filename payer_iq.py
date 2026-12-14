@@ -8,7 +8,7 @@ import jwt
 from flask import Flask, abort, jsonify, request, send_from_directory
 import access, payer_study as study, payer_protocol, payer_origin, simulation_lab
 from common import require
-import payer_portfolio, payer_reports
+import payer_replication, payer_portfolio, payer_reports, payer_audit, payer_controls
 from medplum_client import Retry
 
 CLIENT = "medops-iq"
@@ -133,6 +133,8 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 or not claims["sub"]
             ):
                 abort(403)
+            if not payer_controls.authorized(tenant, claims, clock()):
+                abort(403)
             return claims["sub"], roles.pop()
         except (jwt.PyJWTError, KeyError, ValueError, TypeError):
             abort(401)
@@ -154,6 +156,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 abort(403)
         return actor, role
 
+    payer_replication.install(app, db, identity, tenant, demo, clock)
     payer_reports.install(app, db, identity, tenant, demo, clock)
     payer_portfolio.install(app, db, identity, tenant, demo, clock)
 
@@ -167,6 +170,8 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
     def ready():
         with db() as q:
             q("SELECT 1")
+        if not demo and (clock() > until or not payer_controls.ready(tenant, clock())):
+            abort(503)
         return {"ok": True}
 
     @app.get("/")
@@ -224,9 +229,14 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                     views = [
                         v
                         for r in rows[:10]
-                        if not (v := visible(json.loads(r[0]), role, actor, t)).get(
-                            "restricted"
-                        )
+                        if not (
+                            v := visible(
+                                payer_audit.checked(q, tenant, r[1], r[2], r[0]),
+                                role,
+                                actor,
+                                t,
+                            )
+                        ).get("restricted")
                     ]
                     if request.path == "/mobile/iq":
                         cards = []
@@ -297,7 +307,10 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                         abort(403)
                     if row[1] != p["revision"]:
                         abort(409)
-                    current, old = json.loads(row[0]), row[1]
+                    current, old = (
+                        payer_audit.checked(q, tenant, p["id"], row[1], row[0]),
+                        row[1],
+                    )
                 if not demo and current is not None and p["action"] != "stop":
                     payer_protocol.verify(
                         current["scope"],

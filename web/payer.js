@@ -129,6 +129,30 @@ function display(s) {
         h += form("receipt", "Reconcile external receipt", upload);
     }
     h += "</details>";
+    if (s.followups?.length) {
+      h +=
+        "<h3>Provider follow-up</h3><p>Clinical sign-off is on hold. Stop and re-enroll if new evidence changes the frozen review.</p>";
+      for (const item of s.followups) {
+        h +=
+          "<p>Task " +
+          esc(item.task) +
+          " · " +
+          esc(item.action) +
+          " · " +
+          (item.overdue ? "Overdue since " : "Due ") +
+          esc(item.due) +
+          "</p>";
+        if (item.can_review)
+          h += form(
+            "confirm_provider",
+            "Confirm review with no change to findings",
+            '<input type="hidden" name="key" value="' +
+              esc(item.key) +
+              '">' +
+              ticket,
+          );
+      }
+    }
     if (s.document_count)
       h +=
         "<p>" +
@@ -139,7 +163,7 @@ function display(s) {
     if (
       !r.synthetic &&
       role === "director" &&
-      ["Reading", "Adjudication"].includes(s.phase)
+      ["Reading", "Adjudication", "Decision"].includes(s.phase)
     )
       h +=
         "<details><summary>Provider documentation request</summary><p>The first approval creates a Medplum task. Reuse the signed permission to reconcile status.</p>" +
@@ -188,8 +212,19 @@ function display(s) {
   }
   if (role === "director" && s.phase !== "Stopped") {
     if (s.phase === "Protocol") h += form("approve", "Approve protocol");
-    if (s.phase === "Decision") h += form("accept", "Record clinical sign-off");
+    if (s.phase === "Decision" && !s.followups?.length)
+      h += form("accept", "Record clinical sign-off");
     h += form("stop", "Stop study");
+  }
+  if (role === "compliance" && s.phase === "Accepted") {
+    h +=
+      "<details><summary>Independent replication</summary>" +
+      form(
+        "replicate",
+        "Compare studies",
+        '<label>Second accepted study ID<input name="replica" required pattern="[a-f0-9]{64}"></label>',
+      ) +
+      '<div role="status" data-comparison></div></details>';
   }
   if (role === "compliance" && s.phase === "Accepted")
     h += form(
@@ -382,6 +417,35 @@ document.onsubmit = async (e) => {
           throw Error("Select a valid JSON file.");
         }
       }
+    if (p.action === "replicate") {
+      const out = f.parentElement.querySelector("[data-comparison]");
+      out.replaceChildren();
+      const result = await api(p, "/replication");
+      out.textContent =
+        "Retrospective only. " +
+        result.cohorts
+          .map(
+            (c, i) =>
+              (i ? "Replication" : "Primary") +
+              " · " +
+              c.cases +
+              " cases · pending checks " +
+              (c.pending.join(", ") || "none"),
+          )
+          .join(". ") +
+        ". Change in lower confidence bounds (basis points) · " +
+        result.changes
+          .map(
+            (x) =>
+              x.label +
+              " precision " +
+              x.precision_lower_change_bps +
+              ", recall " +
+              x.recall_lower_change_bps,
+          )
+          .join(" · ");
+      return;
+    }
     await api(p);
     $("alert").textContent = "";
     await load();

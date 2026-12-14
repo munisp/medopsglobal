@@ -17,6 +17,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     page.goto("http://127.0.0.1:" + str(server.server_port))
     page.click("#portfolio")
     page.get_by_text("Use sample month").click()
+    page.locator('[data-category="finance"]').first.wait_for()
+    page.locator("#metricView").select_option("finance")
+    assert page.locator('[data-category="quality"]:visible').count() == 0
+    assert page.locator('[data-category="finance"]:visible').count() == 2
+    page.locator("#monthFilter input[name=measure]").fill("absent")
+    page.get_by_text("Apply filters").click()
+    page.get_by_text("No months match this view.").wait_for()
+    page.get_by_text("Clear filters").click()
     page.get_by_text("Model a gap closure program").click()
     page.get_by_text("Run scenario").click()
     page.get_by_text("80 estimated closures", exact=False).wait_for()

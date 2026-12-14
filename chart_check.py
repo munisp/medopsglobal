@@ -234,3 +234,15 @@ assert job["spec"]["completionMode"]=="Indexed"
 assert "worker-key" in str(job) and "posting-key" not in str(job) and "payer-runtime" not in str(job)
 assert "posting-key" in str(next(obj for obj in objects if obj["kind"]=="Deployment"))
 print("PASS indexed payer workers and settlement key isolation")
+
+hardened_args = ["helm","template","iq-payer","deploy/iq-payer","--set-string",
+    "tenant=test,contractEnd=2027-01-01,runtimeSecret=payer-runtime,bankSecret=bank-key,image=example.invalid/iq@sha256:"+"c"*64,
+    "--set","hardened=true,replicas=3"]
+assert subprocess.run(hardened_args,capture_output=True).returncode != 0
+objects = list(yaml.safe_load_all(subprocess.check_output(hardened_args+["--set-string","accessPolicySecret=access-policy"])))
+assert {v["kind"] for v in objects} == {"Deployment","Service","PodDisruptionBudget"}
+for obj in objects:
+    k.validate(obj,"1.32.0",strict=True)
+pod = next(obj for obj in objects if obj["kind"]=="Deployment")["spec"]["template"]["spec"]
+assert pod["topologySpreadConstraints"][0]["minDomains"]==3 and "access-policy" in str(pod)
+print("PASS hardened multi-zone payer policy and disruption budget")

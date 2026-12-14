@@ -6,11 +6,12 @@ from payer_population import forecast, validate
 from payer_origin import signed
 from cms_v28 import digest
 from common import require
-import iq_bridge, payer_ledger
+import iq_bridge, payer_ledger, payer_reconcile
 
 
 def init(q):
     payer_ledger.init(q)
+    payer_reconcile.init(q)
     q(
         "CREATE TABLE IF NOT EXISTS iq_months(tenant TEXT,plan TEXT,month TEXT,measure TEXT,actor TEXT,body TEXT,PRIMARY KEY(tenant,plan,month,measure))"
     )
@@ -63,7 +64,7 @@ def reconcile(q, key, inv, today):
         payload = json.loads(body)
         if digest(payload["report"]) != statement["source"]:
             continue
-        source = signed(payload["packet"])
+        source = payer_reconcile.source(payload)
         require(digest(source) == statement["source"] and actor != inv["actor"])
         require((source["tenant"], source["plan"], source["month"]) == key)
         require(digest(invoice(source, inv["contract"], issued)) == digest(statement))
@@ -106,9 +107,19 @@ def install(app, db, identity, tenant, demo, clock):
                 if request.method == "GET":
                     page = int(request.args.get("page", "0"))
                     require(0 <= page <= 100000)
+                    params = [tenant]
+                    clause = ""
+                    for k in ("plan", "measure", "month"):
+                        value = request.args.get(k)
+                        if value:
+                            require(len(value) <= 64)
+                            clause += " AND m." + k + "=?"
+                            params.append(value)
                     rows = q(
-                        "SELECT m.body,i.body FROM iq_months m LEFT JOIN iq_invoices i ON m.tenant=i.tenant AND m.plan=i.plan AND m.month=i.month WHERE m.tenant=? ORDER BY m.month DESC,m.plan,m.measure LIMIT 25 OFFSET ?",
-                        (tenant, page * 24),
+                        "SELECT m.body,i.body FROM iq_months m LEFT JOIN iq_invoices i ON m.tenant=i.tenant AND m.plan=i.plan AND m.month=i.month WHERE m.tenant=?"
+                        + clause
+                        + " ORDER BY m.month DESC,m.plan,m.measure LIMIT 25 OFFSET ?",
+                        (*params, page * 24),
                     ).fetchall()
                     months = []
                     ledgers = {}
@@ -116,7 +127,7 @@ def install(app, db, identity, tenant, demo, clock):
                         payload = json.loads(r)
                         report = payload["report"]
                         if not demo:
-                            require(digest(signed(payload["packet"])) == digest(report))
+                            payer_reconcile.source(payload)
                         require(report["tenant"] == tenant)
                         key = (tenant, report["plan"], report["month"])
                         statement = json.loads(i)["statement"] if i else None
@@ -127,9 +138,14 @@ def install(app, db, identity, tenant, demo, clock):
                                 all(e["invoice"] == digest(statement) for e in events)
                             )
                             ledgers[key] = payer_ledger.summary(statement, events)
+                            ledgers[key]["bank"] = payer_reconcile.balances(
+                                q, key, events, clock()
+                            )
                         months.append(
                             dict(
                                 report=report,
+                                fingerprint=digest(report),
+                                corrected="previous" in payload,
                                 statement=statement,
                                 ledger=ledgers.get(key),
                             )
@@ -137,6 +153,31 @@ def install(app, db, identity, tenant, demo, clock):
                     return jsonify(more=len(rows) > 24, months=months)
                 p = request.get_json()
                 op = p["action"]
+                if op == "correct":
+                    if demo or role != "sponsor":
+                        abort(403)
+                    return jsonify(
+                        payer_reconcile.correct(
+                            q,
+                            (tenant, p["plan"], p["month"], p["measure"]),
+                            p["packet"],
+                            actor,
+                            clock(),
+                        )
+                    )
+                if op == "bank":
+                    if demo or role != "compliance":
+                        abort(403)
+                    return jsonify(
+                        payer_reconcile.match(
+                            q,
+                            (tenant, p["plan"], p["month"]),
+                            p["packet"],
+                            actor,
+                            clock(),
+                            reconcile,
+                        )
+                    )
                 if op == "post":
                     if role != "sponsor" or demo:
                         abort(403)
@@ -192,6 +233,8 @@ def install(app, db, identity, tenant, demo, clock):
                         abort(409)
                     return jsonify(report)
                 key = (tenant, p["plan"], p["month"])
+                if op == "approve" and not demo:
+                    q("SELECT pg_advisory_xact_lock(hashtext(?))", (digest(key),))
                 row = q(
                     "SELECT actor,body FROM iq_months WHERE tenant=? AND plan=? AND month=? AND measure=?",
                     (*key, p["measure"]),
@@ -201,11 +244,13 @@ def install(app, db, identity, tenant, demo, clock):
                 payload = json.loads(row[1])
                 report = payload["report"]
                 if not demo:
-                    require(digest(signed(payload["packet"])) == digest(report))
+                    payer_reconcile.source(payload)
                 if op == "scenario":
                     return jsonify(forecast(report, p["assumptions"]))
                 if op != "approve" or demo or role != "compliance" or row[0] == actor:
                     abort(403)
+                if p.get("fingerprint") != digest(report):
+                    abort(409)
                 statement = invoice(report, p["contract"], clock())
                 saved = q(
                     "INSERT INTO iq_invoices VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

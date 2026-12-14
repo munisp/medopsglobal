@@ -31,6 +31,28 @@ def verify(s, events):
     return prev
 
 
+def checked(q, tenant, ident, rev, body):
+    """Check the saved state before exposing data or extending the audit chain."""
+    s = json.loads(body)
+    require(
+        s["scope"]["tenant"] == tenant and s["id"] == ident and len(s["audit"]) == rev
+    )
+    rows = q(
+        "SELECT rev,event FROM iq_trail WHERE tenant=? AND id=? AND rev<=? ORDER BY rev",
+        (tenant, ident, rev),
+    ).fetchall()
+    require([r[0] for r in rows] == list(range(1, rev + 1)))
+    verify(s, [json.loads(r[1]) for r in rows])
+    roster = q(
+        "SELECT role,principal FROM iq_roster WHERE tenant=? AND id=?", (tenant, ident)
+    ).fetchall()
+    require(
+        len(roster) == len(s["scope"]["roster"])
+        and dict(roster) == s["scope"]["roster"]
+    )
+    return s
+
+
 def snapshot(dsn):
     totals = {}
     with psycopg.connect(dsn) as c:
@@ -65,6 +87,8 @@ def snapshot(dsn):
             "iq_months",
             "iq_invoices",
             "iq_postings",
+            "iq_bank",
+            "iq_revisions",
         ):
             rows = c.execute(
                 "SELECT row_to_json(t)::text FROM " + name + " t ORDER BY 1"

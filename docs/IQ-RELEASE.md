@@ -8,26 +8,26 @@
 
 | # | Capability | Delivered here | Outstanding evidence or implementation |
 |---|---|---|---|
-| 1 | Clinical validation | Two blinded readers, discordance adjudication, explicit holds and director decision | Contracted plan, independent clinicians, locked sampling protocol, real holdout and replication |
+| 1 | Clinical validation | Two blinded readers, discordance adjudication, director sign-off and independent panel comparison | Contracted plan, independent clinicians, locked sampling protocol, real holdout and replication |
 | 2 | Certification | Scoped signed evidence, expiry, withdrawal and named owners | Authorized legal signatory, application, agreement, official testing and decision |
 | 3 | Measures | Offline event windows, denominator, exclusion and numerator count rules | Licensed specifications, full native year-specific logic and official decks |
-| 4 | Reviewer access | Signed six-person roster, indexed subject filtering, read journal and mutation checks | Validate assigned customer accounts and offboarding |
+| 4 | Reviewer access | Signed six-person roster, indexed subject filtering, read journal, roster and audit-chain checks before reads and updates | Validate assigned customer accounts and offboarding |
 | 5 | Data origin | Independent signed source declaration, cohort digest and synthetic holds | Steward validates source truth and authority before signing |
 | 6 | Scale | Indexed Kubernetes Job, authenticated worker results and disjoint key checks | Multi-node deployment, sustained workload and concurrency acceptance. Chart studies remain bounded at 1,000 |
 | 7 | Medplum | Signed documentation requests, conditional Task create and status read | Test dedicated restricted project, vendor connectivity and consent. No general chart sync in this app |
-| 8 | Identity | OIDC audience, tenant, signed assurance claim and role checks | Validate IdP MFA policy, account recovery, SSO, key rotation and revocation |
+| 8 | Identity | OIDC audience, tenant, signed assurance claim, role checks and projected revocation policy | Validate IdP MFA policy, account recovery, SSO, key rotation and revocation |
 | 9 | Security | Independent signing keys, access log, versioned events and state digests | Independent security assessment, privacy agreement, security monitoring and retention acceptance |
-| 10 | Recovery | Isolated PostgreSQL dump, restore and audit reconciliation | Encrypted off-site backups, point-in-time recovery, zone failover and timed production drills |
-| 11 | Population | Monthly summaries, adjacent-month member transitions and retained-cohort RAF and paid changes | Customer ETL, late corrections, stable crosswalk validation and managed distributed storage |
+| 10 | Recovery | Three-zone scheduling profile, disruption budget and isolated PostgreSQL restore comparison | Encrypted off-site backups, point-in-time recovery, zone failover and timed production drills |
+| 11 | Population | Monthly summaries, adjacent-month member transitions and retained-cohort RAF and paid changes | Customer ETL, post-invoice corrections, stable crosswalk validation and managed distributed storage |
 | 12 | Clinical AI | Offline chart candidate model holdout evaluation | Adjudicated source charts, subgroup drift and independent accuracy assessment |
 | 13 | Risk | Optional pinned PY 2026 CMS-HCC V28 runner, segment and HCC variance | Additional vintages, authorized comparisons, coding and payment reconciliation |
-| 14 | Quality | Coded-event recomputation, monthly rates and gap scenario | Continuous provider event feeds, late-arrival correction and calibrated prospective models |
-| 15 | Collaboration | Provider-directed Medplum Task, signed refresh and version-bound DocumentReference metadata | Provider portal, notification, document content review and operational follow-up |
+| 14 | Quality | Coded-event recomputation, monthly rates, signed pre-invoice corrections and gap scenarios | Continuous provider event feeds, post-invoice restatement and calibrated prospective models |
+| 15 | Collaboration | Provider-directed Medplum Task, signed refresh, document metadata, overdue queue and sign-off holds | Provider portal, notification, automatic status refresh and live content review |
 | 16 | Digital twin | Ten Lab engines, intervention scenarios and observed-versus-projected closures | Prospective calibration and independent economic validation |
 | 17 | Agent supervision | Deterministic next-review actions, eligibility controls, Lab agent evaluation | Live agent deployment, accountable escalation, outcome monitoring and independent review |
 | 18 | Regulatory | Ordered reconciliation of signed handoff and response evidence | Authorized submitter, payload testing and live channel. This service does not transmit filings |
-| 19 | Commercial | Contract expiry, signed PMPM rate, separate statement approval, duplicate prevention, signed payments, credits, refunds and balance reconciliation | Subscription lifecycle, processor integration, automated collections and processor-to-bank reconciliation |
-| 20 | UX | Responsive plan analytics, Lab, revocable evidence verification and read-only native companion | Physical device, accessibility and payer usability evaluation, distribution and configurable dashboards |
+| 19 | Commercial | Contract expiry, signed PMPM rate, separate statement approval, duplicate prevention, signed payments, credits, refunds and independent one-to-one bank matching | Subscription lifecycle, processor integration, automated collections and batched processor-to-bank reconciliation |
+| 20 | UX | Filtered plan dashboards, metric selection, Lab, revocable evidence verification and read-only native companion | Physical device, accessibility and payer usability evaluation, distribution and saved dashboard layouts |
 
 ## Governance and operating schedule
 
@@ -80,3 +80,9 @@ The [recheck results](iq-payer-recheck.json) preserve the baseline failure, init
 The standalone study route had local p95 values of 17.79, 90.40 and 167.72 ms at 1, 16 and 32 workers respectively. A four-process indexed run matched the existing aggregate for all ten million synthetic members across 40 shards. The PostgreSQL rehearsal checked concurrent readings, signed settlement replay and balance limits, statement tampering, withdrawal and a ten-table restore. Chromium exercised all ten Lab engines, blinded readings, online verification and stop behavior. Both mobile variants exported iOS and Android JavaScript bundles. No cluster rollout, physical device acceptance, live payer transaction or certification is implied.
 
 **P0 release blockers** include the clinical sponsor and independent validation, licensed measures, live channel authorization and testing, production identity and privacy controls, recovery drills, and signed release evidence. **P1 follow-up** includes processor reconciliation, provider follow-up, feed corrections, additional model vintages, multi-node load validation, device testing and accessible dashboard customization. The table above remains the controlling register.
+
+## Follow-up production rehearsal
+
+The next isolated PostgreSQL rehearsal checked account revocation, late corrections, stale approvals, bank matching and two separate 300-record synthetic panels. Comparison failed after withdrawal of the second study. The restore comparison covered twelve tables. The hardened Helm templates passed schema validation. No claims about production failover, real identities, bank connectivity or independent clinical outcomes follow from these tests.
+
+Before deployment, use the [updated operator instructions](IQ-PAYER.md). The hardened profile and bank matching require separate configuration. The clinical director owns unresolved provider requests. The compliance lead owns replication review and finance exceptions.

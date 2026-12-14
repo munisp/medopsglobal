@@ -1,6 +1,6 @@
 """Run only against a disposable local PostgreSQL cluster using PGPORT and PGPASSWORD."""
 
-import base64, datetime as dt, json, os, secrets, time, uuid
+import tempfile, base64, datetime as dt, json, os, secrets, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
@@ -17,8 +17,10 @@ def run(dsn):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     authority = Ed25519PrivateKey.generate()
     steward = Ed25519PrivateKey.generate()
+    bank = Ed25519PrivateKey.generate()
     settlement = Ed25519PrivateKey.generate()
     cfg = dict(
+        IQ_BANK_KEY=base64.b64encode(bank.public_key().public_bytes_raw()).decode(),
         IQ_SETTLEMENT_KEY=base64.b64encode(
             settlement.public_key().public_bytes_raw()
         ).decode(),
@@ -59,6 +61,7 @@ def run(dsn):
                 dict(
                     iss=issuer,
                     acr=acr,
+                    iat=int(time.time()),
                     exp=int(time.time()) + 120,
                     aud=aud,
                     sub=actor or role,
@@ -76,6 +79,38 @@ def run(dsn):
                 headers={"Authorization": "Bearer " + token, "X-Demo-Role": "director"},
             )
 
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, IQ_HARDENED="1", IQ_ACCESS_POLICY=root + "/policy.json"
+        ):
+            path = Path(root) / "policy.json"
+            day = dt.datetime.now(dt.timezone.utc).date()
+            assert (
+                call("sponsor").status_code == 403
+                and call("sponsor", path="/ready").status_code == 503
+            )
+            who = payer_origin.principal("pilot", "sponsor")
+            policy = dict(
+                tenant="pilot",
+                issued=str(day),
+                expires=str(day + dt.timedelta(days=2)),
+                blocked=[who],
+                valid_after={},
+            )
+            path.write_text(json.dumps(policy))
+            assert (
+                call("sponsor").status_code == 403
+                and call("reader1").status_code == 200
+            )
+            path.write_text(
+                json.dumps(
+                    dict(policy, blocked=[], valid_after={who: int(time.time()) + 60})
+                )
+            )
+            assert call("sponsor", path="/mobile/iq").status_code == 403
+            path.write_text(json.dumps(dict(policy, blocked=[])))
+            assert call("sponsor").status_code == 200
+            path.write_text(json.dumps(dict(policy, blocked=[], expires=str(day))))
+            assert call("sponsor").status_code == 403
         assert call("sponsor", tenant="elsewhere").status_code == 403
         assert call("sponsor", aud="medops-global").status_code == 401
         assert call("admin").status_code == 403
@@ -178,6 +213,7 @@ def run(dsn):
                     iss=issuer,
                     sub=role,
                     acr="2",
+                    iat=int(time.time()),
                     exp=int(time.time()) + 120,
                     aud="medops-iq",
                     tenant="pilot",
@@ -197,6 +233,31 @@ def run(dsn):
         assert portfolio("reader1", post).status_code == 403
         assert portfolio("sponsor", post).status_code == 200
         assert portfolio("sponsor", post).status_code == 409
+        revised = dict(
+            report,
+            input=digest("amended feed"),
+            totals=dict(
+                report["totals"], paid_cents=report["totals"]["paid_cents"] - 1
+            ),
+        )
+        correction = dict(
+            kind="iq-correction-v1",
+            previous=digest(report),
+            reason=digest("late payment"),
+            issued=str(today),
+            report=revised,
+        )
+        update = dict(
+            action="correct",
+            plan="Example",
+            month="2025-12",
+            measure="DEMO-Q",
+            packet=sign(steward, correction),
+        )
+        assert portfolio("compliance", update).status_code == 403
+        assert portfolio("sponsor", update).json == revised
+        assert portfolio("sponsor", update).status_code == 422
+        assert portfolio("sponsor", None).json["months"][0]["corrected"]
         contract = dict(
             kind="iq-pmpm-v1",
             tenant="pilot",
@@ -208,12 +269,17 @@ def run(dsn):
         )
         bill = dict(
             action="approve",
+            fingerprint=digest(revised),
             plan="Example",
             month="2025-12",
             measure="DEMO-Q",
             contract=sign(authority, contract),
         )
         assert portfolio("sponsor", bill).status_code == 403
+        assert (
+            portfolio("compliance", dict(bill, fingerprint=digest(report))).status_code
+            == 409
+        )
         statement = portfolio("compliance", bill).json
         assert statement["total_cents"] == 180000
 
@@ -252,6 +318,61 @@ def run(dsn):
         assert settle(2, 5000, "refund", original).json["balance_cents"] == 175000
         assert settle(3, 5000, "credit").json["balance_cents"] == 170000
         assert settle(4, 170000).json["state"] == "Settled"
+        assert statement["source"] == digest(revised)
+        assert (
+            portfolio(
+                "sponsor",
+                dict(
+                    update,
+                    packet=sign(
+                        steward,
+                        dict(
+                            correction,
+                            previous=digest(revised),
+                            report=dict(revised, input=digest("late")),
+                        ),
+                    ),
+                ),
+            ).status_code
+            == 422
+        )
+
+        def deposit(n, net, fee=0, ref=None, role="compliance", signer=bank):
+            line = dict(
+                kind="iq-bank-v1",
+                tenant="pilot",
+                plan="Example",
+                month="2025-12",
+                invoice=digest(statement),
+                event=digest(["payment", n]),
+                reference=digest(["bank", ref or n]),
+                day=str(today),
+                currency="USD",
+                net_cents=net,
+                fee_cents=fee,
+            )
+            return portfolio(
+                role,
+                dict(
+                    action="bank",
+                    plan="Example",
+                    month="2025-12",
+                    packet=sign(signer, line),
+                ),
+            )
+
+        assert deposit(1, 10000, role="sponsor").status_code == 403
+        assert deposit(1, 10000, signer=settlement).status_code == 422
+        assert deposit(1, 9999).status_code == 422
+        assert deposit(1, 9900, 100).json["unmatched"] == 2
+        assert deposit(1, 9900, 100).json["matched"] == 1
+        assert deposit(2, -5000, ref=1).status_code == 422
+        assert deposit(2, -5000).status_code == 200
+        assert deposit(3, 5000).status_code == 422
+        assert deposit(4, 170000).json == dict(
+            matched=3, unmatched=0, net_cents=174900, fees_cents=100
+        )
+        print("PASS access policy, signed correction and independent cash matching")
         assert portfolio("compliance", bill).status_code == 409
 
         assert (
@@ -333,6 +454,132 @@ def run(dsn):
         )
         assert call("director", verify, path="/reports").status_code == 403
         assert call("director", issue, path="/reports").status_code == 403
+        # Generated identities and cohorts simulate the retrospective path only in this disposable database.
+        from test_payer_iq import cohort as fake_cohort
+
+        def panel(prefix):
+            members = fake_cohort()
+            for person in members["members"]:
+                person["key"] = prefix + person["key"]
+            roster = {
+                role: (role if role in ("compliance", "sponsor") else prefix + role)
+                for role in payer_origin.ROLES
+            }
+            end = today + dt.timedelta(days=7)
+            source = sign(
+                steward,
+                dict(
+                    kind="iq-source-v1",
+                    cohort=digest(members),
+                    tenant="pilot",
+                    source=prefix,
+                    classification="retrospective",
+                    permitted_use="validation",
+                    issued=str(today),
+                    expires=str(end),
+                ),
+            )
+            state = None
+
+            def apply(role, action, **fields):
+                nonlocal state
+                state = payer_study.change(
+                    state,
+                    dict(action=action, **fields),
+                    roster[role],
+                    role,
+                    today,
+                    "pilot",
+                    False,
+                )
+
+            apply(
+                "sponsor",
+                "open",
+                cohort=members,
+                protocol="validation",
+                product="Quality",
+                target="DEMO-Q",
+                roster=roster,
+                provenance=source,
+            )
+            state["authorization"] = sign(
+                authority, payer_protocol.manifest(state["scope"], today, end)
+            )
+            state["provenance"] = source
+            sid = state["id"]
+            for stage in (
+                "protocol",
+                "permitted_use",
+                "licensing",
+                "security",
+                "recovery",
+            ):
+                packet = sign(
+                    authority,
+                    dict(
+                        kind="iq-program-v1",
+                        tenant="pilot",
+                        study=sid,
+                        image=cfg["IMAGE"],
+                        stage=stage,
+                        artifact=digest([prefix, stage]),
+                        sequence=1,
+                        issued=str(today),
+                        expires=str(end),
+                        result="verified",
+                    ),
+                )
+                apply("compliance", "milestone", packet=packet)
+            apply("director", "approve", ticket="pilot")
+            for role in ("reader1", "reader2"):
+                for member, label in state["values"].items():
+                    apply(role, "read", member=member, label=label, ticket="fixture")
+            apply("director", "accept", ticket="accepted")
+            rev = len(state["audit"])
+            with psycopg.connect(dsn) as conn:
+                conn.execute(
+                    "INSERT INTO iq_studies VALUES(%s,%s,%s,%s)",
+                    ("pilot", sid, rev, json.dumps(state)),
+                )
+                with conn.cursor() as cur:
+                    cur.executemany(
+                        "INSERT INTO iq_roster VALUES(%s,%s,%s,%s)",
+                        [
+                            ("pilot", principal, role, sid)
+                            for role, principal in state["scope"]["roster"].items()
+                        ],
+                    )
+                    cur.executemany(
+                        "INSERT INTO iq_trail VALUES(%s,%s,%s,%s)",
+                        [
+                            ("pilot", sid, i, json.dumps(ev))
+                            for i, ev in enumerate(state["audit"], 1)
+                        ],
+                    )
+            return sid, rev
+
+        first, v = panel("first")
+        second, v2 = panel("second")
+        body = dict(id=first, replica=second, revision=v)
+        assert call("sponsor", body, path="/replication").status_code == 403
+        comparison = call("compliance", body, path="/replication")
+        assert (
+            comparison.status_code == 200 and not comparison.json["production_approved"]
+        )
+        assert all(
+            x["cases"] == 300 and x["pending"] for x in comparison.json["cohorts"]
+        )
+        assert (
+            call(
+                "director",
+                dict(action="stop", revision=v2, id=second, ticket="stop"),
+                actor="seconddirector",
+            ).status_code
+            == 200
+        )
+        assert call("compliance", body, path="/replication").status_code == 403
+        print("PASS independent synthetic panel comparison and stop")
         print(
             "PASS signed settlement, complete study, report verification and revocation"
         )

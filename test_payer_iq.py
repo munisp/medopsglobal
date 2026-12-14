@@ -101,6 +101,15 @@ class Protocol(unittest.TestCase):
             ),
         )
 
+    def test_negative_clinical_decision_hides_work(self):
+        self.act("approve", "director", ticket="p")
+        self.milestone("clinical_review", 1, "failed")
+        self.assertEqual(
+            study.view(self.s, "reader1", "reader1", self.day)["phase"], "Program hold"
+        )
+        with self.assertRaises(ValueError):
+            self.act("read", "reader1", member="M1", ticket="r", label="Gap")
+
     def test_suspended_license_hides_work(self):
         self.act("approve", "director", ticket="p")
         self.milestone("licensing", 2, "withdrawn")
@@ -181,6 +190,52 @@ class Protocol(unittest.TestCase):
         self.assertEqual(self.s["metrics"]["unresolved"], 1)
         with self.assertRaises(ValueError):
             self.act("accept", "director", ticket="A")
+
+    def test_provider_gate(self):
+        self.review()
+        self.act("resolve", "adjudicator", member="M1", label="Met", ticket="r")
+        task = dict(task="T1", status="requested", due=str(self.day), documents=[])
+        self.s["provider_tasks"] = {"k": task}
+        self.assertTrue(
+            study.view(self.s, "director", "director", self.day)["followups"][0][
+                "overdue"
+            ]
+        )
+        self.assertNotIn(
+            "followups", study.view(self.s, "reader1", "reader1", self.day)
+        )
+        with self.assertRaises(ValueError):
+            self.act("accept", "director", ticket="A")
+        with self.assertRaises(ValueError):
+            self.act("confirm_provider", "director", key="k", ticket="checked")
+        task.update(status="completed", documents=[dict(fingerprint=digest("doc"))])
+        self.act("confirm_provider", "director", key="k", ticket="checked")
+        self.act("accept", "director", ticket="A")
+        self.assertEqual(self.s["phase"], "Accepted")
+
+    def test_replication(self):
+        import copy, payer_replication
+
+        self.review()
+        self.act("resolve", "adjudicator", member="M1", label="Met", ticket="r")
+        self.act("accept", "director", ticket="A")
+        other = copy.deepcopy(self.s)
+        with self.assertRaises(ValueError):
+            payer_replication.compare(self.s, other, self.day)
+        for k in ("values", "reviews", "resolutions"):
+            other[k] = {"new" + m: v for m, v in other[k].items()}
+        other["scope"].update(source=digest("source"), cohort=digest("second"))
+        with self.assertRaises(ValueError):
+            payer_replication.compare(self.s, other, self.day)
+        for k in ("director", "adjudicator", "reader1", "reader2"):
+            other["scope"]["roster"][k] = digest("independent" + k)
+        result = payer_replication.compare(self.s, other, self.day)
+        self.assertFalse(result["production_approved"])
+        self.assertIn("qualification", result["cohorts"][1]["pending"])
+        self.assertNotIn("newM1", json.dumps(result))
+        other["metrics"]["cases"] += 1
+        with self.assertRaises(ValueError):
+            payer_replication.compare(self.s, other, self.day)
 
     def test_packet_binding(self):
         self.review()

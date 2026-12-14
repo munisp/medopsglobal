@@ -5,6 +5,9 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}
 spec:
+  minReadySeconds: 10
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   replicas: {{ .Values.replicas }}
   selector:
     matchLabels: {app: {{ .Release.Name }}}
@@ -12,6 +15,20 @@ spec:
     metadata:
       labels: {app: {{ .Release.Name }}, product: medops-iq}
     spec:
+      {{- if .Values.hardened }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 3
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: {app: {{ .Release.Name }}}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: {app: {{ .Release.Name }}}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -26,6 +43,15 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
           env:
+            {{- if .Values.hardened }}
+            - {name: IQ_HARDENED, value: "1"}
+            - {name: IQ_ACCESS_POLICY, value: "/run/iq-access/policy.json"}
+            {{- end }}
+            {{- if .Values.bankSecret }}
+            - name: IQ_BANK_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.bankSecret | quote }}, key: IQ_BANK_KEY}
+            {{- end }}
             - {name: MODE, value: deployed}
             - {name: IMAGE, value: {{ .Values.image | quote }}}
             - {name: IQ_TENANT, value: {{ required "Tenant required" .Values.tenant | quote }}}
@@ -60,8 +86,18 @@ spec:
             httpGet: {path: /ready, port: http}
           livenessProbe:
             httpGet: {path: /, port: http}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.hardened }}
+            - {name: access, mountPath: /run/iq-access, readOnly: true}
+            {{- end }}
       volumes:
+        {{- if .Values.hardened }}
+        - name: access
+          secret:
+            secretName: {{ required "Dedicated policy Secret required" .Values.accessPolicySecret | quote }}
+            items: [{key: policy.json, path: policy.json}]
+        {{- end }}
         - name: tmp
           emptyDir: {medium: Memory, sizeLimit: 64Mi}
 ---

@@ -14,6 +14,7 @@ ROLES = {
     "milestone": "compliance",
     "receipt": "compliance",
     "provider": "director",
+    "confirm_provider": "director",
     "approve": "director",
     "resolve": "adjudicator",
     "accept": "director",
@@ -262,7 +263,8 @@ def change(s, p, actor, role, t, tenant, demo):
                 )
         elif op == "accept":
             require(
-                s["phase"] == "Decision"
+                not payer_exchange.followup(s, t)
+                and s["phase"] == "Decision"
                 and s["metrics"]["threshold_met"]
                 and not s["scope"]["synthetic"]
             )
@@ -284,17 +286,26 @@ def change(s, p, actor, role, t, tenant, demo):
             payer_program.record(s, p["packet"], t)
         elif op == "receipt":
             payer_program.reconcile(s, p["packet"], t)
-        elif op == "provider":
+        elif op in ("provider", "confirm_provider"):
             require(
                 not s["scope"]["synthetic"]
-                and s["phase"] in ("Reading", "Adjudication")
+                and s["phase"] in ("Reading", "Adjudication", "Decision")
             )
-            grant = payer_exchange.permit(p["packet"], tenant, s, actor, t)
-            tasks = s.setdefault("provider_tasks", {})
-            key = digest([grant["member"], grant["provider"], grant["patient"]])
-            tasks[key] = payer_exchange.exchange(
-                payer_exchange.client(), grant, tasks.get(key, {}).get("task")
-            )
+            if op == "provider":
+                grant = payer_exchange.permit(p["packet"], tenant, s, actor, t)
+                payer_exchange.refresh(s, grant, t)
+            else:
+                task = s["provider_tasks"][p["key"]]
+                require(
+                    task["status"] == "completed"
+                    and task["documents"]
+                    and not task.get("reviewed")
+                )
+                task["reviewed"] = dict(
+                    ticket=population.token(p["ticket"]),
+                    day=str(t),
+                    evidence=digest(task["documents"]),
+                )
         elif op == "stop":
             s.update(phase="Stopped", withdrawal=population.token(p["ticket"]))
     audit = s["audit"]
@@ -372,6 +383,8 @@ def view(s, role, actor, t):
     )
     result["program"] = payer_program.guidance(s, t)
     result["roster_verified"] = True
+    if role == "director":
+        result["followups"] = payer_exchange.followup(s, t)
     result["document_count"] = sum(
         len(v.get("documents", [])) for v in s.get("provider_tasks", {}).values()
     )

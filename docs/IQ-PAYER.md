@@ -94,3 +94,33 @@ For an immutable monthly input use batch.enabled in the payer chart, batch.manif
 Use python payer_trajectory.py BEFORE AFTER SCENARIO.json on adjacent immutable exports with the same plan, measure, version, classification, tenant and stable member key namespace. Supply integer reach_bps, success_bps, cost_cents and avoided_cents in the scenario. The comparison separates denominator loss and plan exits from closures. It reports aggregate transitions, retained member changes and forecast error. Do not infer intervention effects from this observational comparison.
 
 Set IQ_LOCAL_LOAD=1 for the optional 1, 16 and 32 worker trials in checks/payer_postgres.py. Each runs 256 authenticated requests on a synthetic study using an isolated PostgreSQL cluster. They include test token generation and in-process routing. They exclude real identity infrastructure, network latency, production routing and zone failures.
+
+## Deployment and access revocation
+
+The multi-zone Helm profile is opt-in. Set hardened=true, replicas=3 or greater, and accessPolicySecret to a dedicated projected Secret with a policy.json key. Confirm three schedulable zones with standard zone labels and enough capacity for a surge replica. The disruption budget allows one voluntary disruption. These settings cover the application only. Use an independently managed highly available database and run failover and restore drills before customer use.
+
+The identity team publishes the following JSON fields. Restrict writes to the policy publisher. Mount the volume directly to allow Kubernetes updates. A policy update takes effect on the next request after the volume refresh. Verify propagation on every replica.
+
+| Field | Meaning |
+|---|---|
+| tenant | Exact payer tenant |
+| issued, expires | UTC dates with exclusive expiry at most seven days after issue |
+| blocked | Array of principal digests computed by payer_origin.principal from tenant and OIDC subject |
+| valid_after | Map of principal digests to Unix seconds. Tokens must have a later integer iat |
+
+Renew before expiry. Missing, invalid or expired policy fails readiness and blocks protected requests in hardened mode. Revoke sessions at the issuer as well. Verify the assurance claim, audience and subject mapping with the actual issuer. The default development chart omits this additional policy.
+
+## Replication and documentation
+
+The director sees documentation status, overdue flags and evidence review actions while a study is active. The initial due date is the earlier of grant expiry and two calendar days from the initial request. Status checks do not reset it. Requests must start during reading. Refresh an existing Task with a new signed permission when needed. The director may confirm a completed, linked document review only if no finding changes. Stop and enroll a new study if evidence changes a decision. A failed, cancelled or unresolved request cannot be silently waived. Notifications and external Task cancellation remain operator responsibilities.
+
+Compliance can compare two accepted studies through Independent replication or POST /replication with id, revision and replica (the second study ID). Both require an active roster assignment for the requesting compliance lead. Use the same plan, protocol, study version, product, segment, year, target, thresholds, build and stable member key namespace. The clinical panels must be independent. The service checks both audit trails, active authorizations, review prerequisites, disjoint member keys, different cohort and source digests, and recomputed statistics. It reports differences in precision and recall lower bounds in basis points and lists pending evidence for each study. It records both successful reads. Independent reviewers must confirm patient linkage, sampling, reviewer independence and suitability of the study design. A comparison does not establish equivalence, certification or authority to submit.
+
+## Corrections and bank reconciliation
+
+Use the existing Ed25519 envelope. Submit through the plan analytics dashboard or POST /portfolio with plan, month, measure, action and packet. Do not include account numbers or patient information.
+
+* For action correct, the sponsor uploads a steward-signed iq-correction-v1 object with kind, issued (UTC date), previous (displayed current report digest), reason (digest of the retained reason), and report (complete replacement iq-month-v1). Preserve classification, version and scope. The input digest must change. Cross-measure financial and membership totals must still agree. Corrections and statement approval share a transaction lock. Approval now requires fingerprint from the latest portfolio response. A stale approval is rejected. Issued statements are locked. Use the separate financial adjustments process after approval.
+* For action bank, configure bankSecret with an independent IQ_BANK_KEY public key. Compliance uploads an iq-bank-v1 packet with kind, tenant, plan, month, invoice, event, reference, day, currency, net_cents and fee_cents. Use USD, the statement digest, original ledger event digest, a unique lowercase SHA-256 bank reference and the settlement date. The signed net plus nonnegative fee must equal the positive payment or negative refund. Credits are excluded. Matching is limited to one cash posting per bank entry. Replaying an identical entry is safe. Bundled deposits, live processor pulls and bank transfers require separate integration.
+
+The dashboard supports exact plan, measure and month filters across pages and a metric selector. Approval history, bank matches and prior monthly payloads are covered by the recovery digest. Conduct database migrations and access checks on an isolated backup before rollout.

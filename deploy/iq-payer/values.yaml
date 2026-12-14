@@ -15,3 +15,7 @@ batch:
   inputClaim: ""
   outputClaim: ""
   keySecret: ""
+
+hardened: false
+accessPolicySecret: ""
+bankSecret: ""

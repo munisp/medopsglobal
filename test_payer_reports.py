@@ -91,6 +91,22 @@ class Reports(unittest.TestCase):
             db.execute("DELETE FROM iq_trail WHERE rev=2")
         self.assertEqual(self.c.post("/reports", json=self.request).status_code, 403)
 
+    def test_corrupt_state_rejected_before_read_or_update(self):
+        with sqlite3.connect(self.db) as db:
+            study = json.loads(db.execute("select body from iq_studies").fetchone()[0])
+            study["metrics"]["cases"] = 99999
+            db.execute("update iq_studies set body=?", (json.dumps(study),))
+        for path in ("/studies", "/mobile/iq"):
+            self.assertEqual(self.c.get(path).status_code, 422)
+        self.assertEqual(
+            self.c.post(
+                "/studies",
+                headers={"X-Demo-Role": "director"},
+                json=dict(self.request, action="stop", ticket="hold"),
+            ).status_code,
+            422,
+        )
+
     def test_real_classification_withdrawal(self):
         p = fixture.Protocol("test_packet_binding")
         p.setUp()

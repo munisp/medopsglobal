@@ -161,4 +161,8 @@ def review_allowed(s, t):
         for row in status(s, t)
         if row["stage"]
         in ("protocol", "permitted_use", "licensing", "security", "recovery")
+        or (
+            row["stage"] in ("clinical_review", "parity")
+            and row["stage"] in s.get("program", {})
+        )
     )
