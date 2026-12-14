@@ -8,7 +8,7 @@ import jwt
 from flask import Flask, abort, jsonify, request, send_from_directory
 import access, payer_study as study, payer_protocol, payer_origin, simulation_lab
 from common import require
-import payer_replication, payer_portfolio, payer_reports, payer_audit, payer_controls
+import payer_pilot, payer_replication, payer_portfolio, payer_reports, payer_audit, payer_controls
 from medplum_client import Retry
 
 CLIENT = "medops-iq"
@@ -156,6 +156,7 @@ def create_app(*, demo_db=None, clock=lambda: dt.datetime.now(dt.timezone.utc).d
                 abort(403)
         return actor, role
 
+    payer_pilot.install(app, db, identity, tenant, demo, clock)
     payer_replication.install(app, db, identity, tenant, demo, clock)
     payer_reports.install(app, db, identity, tenant, demo, clock)
     payer_portfolio.install(app, db, identity, tenant, demo, clock)

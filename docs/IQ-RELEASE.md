@@ -8,16 +8,16 @@
 
 | # | Capability | Delivered here | Outstanding evidence or implementation |
 |---|---|---|---|
-| 1 | Clinical validation | Two blinded readers, discordance adjudication, director sign-off and independent panel comparison | Contracted plan, independent clinicians, locked sampling protocol, real holdout and replication |
+| 1 | Clinical validation | Two blinded readers, adjudication, independent panel comparison and frozen payer baseline analysis | Contracted plan, independent clinicians, locked sampling protocol, real holdout and replication |
 | 2 | Certification | Scoped signed evidence, expiry, withdrawal and named owners | Authorized legal signatory, application, agreement, official testing and decision |
-| 3 | Measures | Offline event windows, denominator, exclusion and numerator count rules | Licensed specifications, full native year-specific logic and official decks |
+| 3 | Measures | Offline event-count logic and signed expected-result comparison | Licensed specifications, full native year-specific logic and official decks |
 | 4 | Reviewer access | Signed six-person roster, indexed subject filtering, read journal, roster and audit-chain checks before reads and updates | Validate assigned customer accounts and offboarding |
 | 5 | Data origin | Independent signed source declaration, cohort digest and synthetic holds | Steward validates source truth and authority before signing |
 | 6 | Scale | Indexed Kubernetes Job, authenticated worker results and disjoint key checks | Multi-node deployment, sustained workload and concurrency acceptance. Chart studies remain bounded at 1,000 |
-| 7 | Medplum | Signed documentation requests, conditional Task create and status read | Test dedicated restricted project, vendor connectivity and consent. No general chart sync in this app |
+| 7 | Medplum | Signed documentation requests, Task status and scheduled authorized Observation snapshots | Test dedicated restricted project, vendor connectivity and consent. No general chart sync in this app |
 | 8 | Identity | OIDC audience, tenant, signed assurance claim, role checks and projected revocation policy | Validate IdP MFA policy, account recovery, SSO, key rotation and revocation |
 | 9 | Security | Independent signing keys, access log, versioned events and state digests | Independent security assessment, privacy agreement, security monitoring and retention acceptance |
-| 10 | Recovery | Three-zone scheduling profile, disruption budget and isolated PostgreSQL restore comparison | Encrypted off-site backups, point-in-time recovery, zone failover and timed production drills |
+| 10 | Recovery | Three-zone scheduling, rollout verifier, disruption budget and isolated PostgreSQL restore comparison | Encrypted off-site backups, point-in-time recovery, zone failover and timed production drills |
 | 11 | Population | Monthly summaries, adjacent-month member transitions and retained-cohort RAF and paid changes | Customer ETL, post-invoice corrections, stable crosswalk validation and managed distributed storage |
 | 12 | Clinical AI | Offline chart candidate model holdout evaluation | Adjudicated source charts, subgroup drift and independent accuracy assessment |
 | 13 | Risk | Optional pinned PY 2026 CMS-HCC V28 runner, segment and HCC variance | Additional vintages, authorized comparisons, coding and payment reconciliation |

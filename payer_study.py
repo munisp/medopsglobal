@@ -75,6 +75,9 @@ def freeze(p, actor, t, tenant, demo):
         image=os.getenv("IMAGE", "local"),
         study_version=2,
     )
+    if not synthetic and "baseline" in evidence:
+        require(re.fullmatch("[a-f0-9]{64}", evidence["baseline"]))
+        scope["baseline"] = evidence["baseline"]
     values = dict(
         sorted(values.items(), key=lambda item: digest([scope["cohort"], item[0]]))
     )

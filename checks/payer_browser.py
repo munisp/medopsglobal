@@ -96,5 +96,38 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert page.locator("[data-export],[data-verify]").count() == 0
     print("PASS verification and withdrawal")
     print("PASS desktop + mobile, 24 blinded reads, synthetic hold, aggregate export")
+    # Exercise the sponsor UI separately with a synthetic HTTP fixture.
+    with page.expect_response(lambda r: "/studies" in r.url) as response:
+        page.reload()
+    listing = response.value.json()
+    card = listing["studies"][0]
+    card["phase"] = "Accepted"
+    card["scope"]["baseline"] = "a" * 64
+    listing.update(demo=False, role="sponsor")
+    page.route("**/studies?*", lambda route: route.fulfill(json=listing))
+    page.route(
+        "**/pilot",
+        lambda route: route.fulfill(
+            json=dict(
+                cases=300,
+                baseline_errors=15,
+                iq_errors=6,
+                corrected=10,
+                introduced=1,
+                both_wrong=5,
+                review_seconds_saved=3600,
+                estimated_net_cents=-1000,
+            )
+        ),
+    )
+    page.reload()
+    page.get_by_text("Pilot performance").click()
+    page.locator('[data-action="pilot"] input').set_input_files(
+        dict(name="fixture.json", mimeType="application/json", buffer=b"{}")
+    )
+    page.get_by_text("Compare with payer baseline").click()
+    page.get_by_text("15 baseline errors", exact=False).wait_for()
+    assert "-$10.00" in page.locator("[data-pilot]").inner_text()
+    print("PASS pilot comparison UI fixture")
     browser.close()
     server.shutdown()

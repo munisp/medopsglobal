@@ -1,5 +1,12 @@
 module.exports = ({ config }) => {
-  const prod = process.env.EAS_BUILD_PROFILE === "production";
+  const prod = ["production", "iq-production"].includes(
+    process.env.EAS_BUILD_PROFILE,
+  );
+  if (
+    process.env.EAS_BUILD_PROFILE?.startsWith("iq-") &&
+    process.env.EXPO_PUBLIC_MEDOPS_PRODUCT !== "iq"
+  )
+    throw new Error("IQ profile requires the payer product");
   if (
     prod &&
     (!/^https:\/\/[\w.-]+(:\d+)?$/.test(

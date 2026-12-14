@@ -21,6 +21,6 @@ test-medplum:
 
 .PHONY: test-iq-payer
 test-iq-payer:
-	python -m unittest test_payer_iq test_payer_program test_payer_reports test_payer_trajectory
+	python -m unittest test_payer_iq test_payer_program test_payer_reports test_payer_trajectory test_payer_intake
 	PYTHONPATH=. python checks/payer_browser.py
 	PYTHONPATH=. python checks/payer_postgres.py

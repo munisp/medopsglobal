@@ -457,10 +457,15 @@ def run(dsn):
         # Generated identities and cohorts simulate the retrospective path only in this disposable database.
         from test_payer_iq import cohort as fake_cohort
 
+        baselines = {}
+
         def panel(prefix):
             members = fake_cohort()
             for person in members["members"]:
                 person["key"] = prefix + person["key"]
+            baseline = {m["key"]: m["measures"]["DEMO-Q"] for m in members["members"]}
+            baseline[prefix + "M0"] = "Met"
+            baselines[prefix] = baseline
             roster = {
                 role: (role if role in ("compliance", "sponsor") else prefix + role)
                 for role in payer_origin.ROLES
@@ -471,6 +476,7 @@ def run(dsn):
                 dict(
                     kind="iq-source-v1",
                     cohort=digest(members),
+                    baseline=digest(baseline),
                     tenant="pilot",
                     source=prefix,
                     classification="retrospective",
@@ -561,6 +567,38 @@ def run(dsn):
 
         first, v = panel("first")
         second, v2 = panel("second")
+        measurement = dict(
+            kind="iq-pilot-v1",
+            tenant="pilot",
+            study=second,
+            day=str(today),
+            baseline=baselines["second"],
+            baseline_seconds=7200,
+            iq_seconds=3600,
+            hourly_cents=6000,
+            pilot_fee_cents=7000,
+        )
+        pilot = dict(id=second, revision=v2, packet=sign(steward, measurement))
+        result = call("sponsor", pilot, path="/pilot")
+        assert (
+            result.json["corrected"] == 1
+            and result.json["estimated_net_cents"] == -1000
+        )
+        assert "secondM" not in result.get_data(as_text=True)
+        assert call("reader1", pilot, path="/pilot").status_code == 403
+        assert (
+            call(
+                "sponsor",
+                dict(
+                    pilot,
+                    packet=sign(
+                        steward, dict(measurement, baseline=baselines["first"])
+                    ),
+                ),
+                path="/pilot",
+            ).status_code
+            == 403
+        )
         body = dict(id=first, replica=second, revision=v)
         assert call("sponsor", body, path="/replication").status_code == 403
         comparison = call("compliance", body, path="/replication")
@@ -579,6 +617,8 @@ def run(dsn):
             == 200
         )
         assert call("compliance", body, path="/replication").status_code == 403
+        assert call("sponsor", pilot, path="/pilot").status_code == 403
+        print("PASS frozen baseline, cost analysis and withdrawal")
         print("PASS independent synthetic panel comparison and stop")
         print(
             "PASS signed settlement, complete study, report verification and revocation"

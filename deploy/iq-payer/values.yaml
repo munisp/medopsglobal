@@ -19,3 +19,9 @@ batch:
 hardened: false
 accessPolicySecret: ""
 bankSecret: ""
+feed:
+  enabled: false
+  schedule: "15 * * * *"
+  sourceClaim: ""
+  stagingClaim: ""
+  readerSecret: ""

@@ -86,9 +86,9 @@ function display(s) {
       );
   } else if (s.reads === undefined)
     h += "<p>No readings assigned at this stage.</p>";
+  const upload =
+    '<label>Signed JSON<input type="file" name="packet" accept=".json" required></label>';
   if (s.program) {
-    const upload =
-      '<label>Signed JSON<input type="file" name="packet" accept=".json" required></label>';
     h +=
       "<details><summary>Clinical validation and certification · " +
       s.program.stages.filter((x) => x.result === "verified").length +
@@ -215,6 +215,16 @@ function display(s) {
     if (s.phase === "Decision" && !s.followups?.length)
       h += form("accept", "Record clinical sign-off");
     h += form("stop", "Stop study");
+  }
+  if (
+    r.baseline &&
+    ["sponsor", "compliance"].includes(role) &&
+    s.phase === "Accepted"
+  ) {
+    h +=
+      "<details><summary>Pilot performance</summary>" +
+      form("pilot", "Compare with payer baseline", upload) +
+      '<p role="status" data-pilot></p></details>';
   }
   if (role === "compliance" && s.phase === "Accepted") {
     h +=
@@ -417,6 +427,32 @@ document.onsubmit = async (e) => {
           throw Error("Select a valid JSON file.");
         }
       }
+    if (p.action === "pilot") {
+      const out = f.parentElement.querySelector("[data-pilot]");
+      out.replaceChildren();
+      const r = await api(p, "/pilot");
+      out.textContent =
+        r.cases +
+        " cases · " +
+        r.baseline_errors +
+        " baseline errors · " +
+        r.iq_errors +
+        " IQ errors · " +
+        r.corrected +
+        " corrected · " +
+        r.introduced +
+        " introduced · " +
+        r.both_wrong +
+        " wrong in both. Review hours saved " +
+        (r.review_seconds_saved / 3600).toFixed(2) +
+        ". Estimated net after pilot fee " +
+        (r.estimated_net_cents / 100).toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        }) +
+        ". Retrospective estimate only.";
+      return;
+    }
     if (p.action === "replicate") {
       const out = f.parentElement.querySelector("[data-comparison]");
       out.replaceChildren();

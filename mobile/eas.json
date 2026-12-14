@@ -1,20 +1,41 @@
 {
-  "cli": { "appVersionSource": "remote" },
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "iq-production": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_MEDOPS_PRODUCT": "iq"
+      }
+    },
+    "iq-preview": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_MEDOPS_PRODUCT": "iq"
+      }
     }
   },
   "submit": {
     "production": {
-      "android": { "track": "internal", "releaseStatus": "draft" },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
       "ios": {}
     }
   }

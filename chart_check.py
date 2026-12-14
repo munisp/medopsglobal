@@ -246,3 +246,69 @@ for obj in objects:
 pod = next(obj for obj in objects if obj["kind"]=="Deployment")["spec"]["template"]["spec"]
 assert pod["topologySpreadConstraints"][0]["minDomains"]==3 and "access-policy" in str(pod)
 print("PASS hardened multi-zone payer policy and disruption budget")
+
+feed_args=hardened_args+["--set-string","accessPolicySecret=policy,feed.sourceClaim=source,feed.stagingClaim=stage,feed.readerSecret=reader","--set","feed.enabled=true"]
+objects=list(yaml.safe_load_all(subprocess.check_output(feed_args)))
+cron=next(obj for obj in objects if obj["kind"]=="CronJob")
+k.validate(cron,"1.32.0",strict=True)
+assert cron["spec"]["concurrencyPolicy"]=="Forbid" and "reader" in str(cron)
+assert all(v not in str(cron) for v in ("payer-runtime","DATABASE_URL","bank-key","COOKIE_KEY"))
+assert subprocess.run(feed_args+["--set-string","feed.stagingClaim=source"],capture_output=True).returncode!=0
+print("PASS isolated signed Medplum snapshot scheduler")
+
+# Exercise post-rollout checks using the rendered hardened pod spec.
+from checks.payer_cluster import zonemap,assess
+import copy
+deployment=next(o for o in objects if o["kind"]=="Deployment")
+deployment["metadata"]["generation"]=2
+deployment["status"]=dict(observedGeneration=2,availableReplicas=3,readyReplicas=3,updatedReplicas=3)
+budget=next(o for o in objects if o["kind"]=="PodDisruptionBudget")
+budget["status"]={"currentHealthy":3}
+nodes=[dict(metadata=dict(name=str(i),labels={"topology.kubernetes.io/zone":str(i)}),spec={},status=dict(conditions=[dict(type="Ready",status="True")])) for i in range(3)]
+zones=zonemap(nodes)
+pods=[dict(metadata={},spec=dict(copy.deepcopy(deployment["spec"]["template"]["spec"]),nodeName=n),status=dict(phase="Running",conditions=[dict(type="Ready",status="True")])) for n in zones]
+config=dict(tenant="test",contractEnd="2027-01-01",image="example.invalid/iq@sha256:"+"c"*64,replicas=3)
+assert assess(config,deployment,pods,zones,budget)["ready"]==3
+for case in ("stale","zone","image","unready"):
+    bad=copy.deepcopy(pods)
+    dep=copy.deepcopy(deployment)
+    if case=="stale":dep["status"]["observedGeneration"]=1
+    if case=="zone":bad[0]["spec"]["nodeName"]="1"
+    if case=="image":bad[0]["spec"]["containers"][0]["image"]="other"
+    if case=="unready":bad[0]["status"]["conditions"][0]["status"]="False"
+    try:assess(config,dep,bad,zones,budget)
+    except ValueError:pass
+    else:raise AssertionError(case)
+print("PASS rollout checks reject image drift, stale status, missing zone and unavailable replica")
+
+# Use the real Helm renderer and only simulated Kubernetes responses.
+import tempfile, json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from checks.payer_cluster import check as inspect_cluster
+with tempfile.TemporaryDirectory() as sandbox:
+    cfg = dict(config, hardened=True,runtimeSecret="payer-runtime",accessPolicySecret="policy",contractEnd="2099-01-01")
+    file=Path(sandbox)/"values.yaml"
+    file.write_text(yaml.safe_dump(cfg))
+    args=SimpleNamespace(context="fixture",namespace="pilot",namespace_uid="pilot-uid",tenant="test",release="iq-payer",image=cfg["image"],values=file,mode="preflight")
+    actual_run=subprocess.run
+    def exercise(cmd,**kwargs):
+        if cmd[:2]==["helm","template"]:return actual_run(cmd,**kwargs)
+        assert cmd[0]=="kubectl" and "fixture" in cmd
+        if "apply" in cmd:
+            assert "--dry-run=server" in cmd
+            return SimpleNamespace(stdout=b"")
+        assert "get" in cmd
+        response={"namespace":{"metadata":{"uid":"pilot-uid"}},"nodes":{"items":nodes}}[cmd[cmd.index("get")+1]]
+        return SimpleNamespace(stdout=json.dumps(response).encode())
+    with patch("subprocess.run",side_effect=exercise):
+        proof=inspect_cluster(args)
+        assert proof["stage"]=="server dry run" and not proof["production_approved"]
+        args.mode="deploy"
+        args.approved_config=proof["deployment_digest"]
+        args.release="wrong-release"
+        try:inspect_cluster(args)
+        except ValueError:pass
+        else:raise AssertionError("Changed rollout target")
+print("PASS deployment binding with simulated Kubernetes API")
