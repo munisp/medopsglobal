@@ -12,7 +12,7 @@ import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import experience, notifications, decision_support, readiness_ai
 import access, billing, agents, specialist, requests
-import audit, schema
+import audit, schema, observability, healthcheck, retention
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 3000000
@@ -175,6 +175,27 @@ def ready():
     return {"ok": True}
 
 
+@app.get("/metrics")
+def metrics():
+    observability.authorized_metrics()
+    with db() as q:
+        rows = q("SELECT component,stamp FROM runtime_health").fetchall()
+        fanout = q("SELECT state,count(*) FROM fanout GROUP BY state").fetchall()
+        extra = [
+            "# TYPE medops_schema_current gauge",
+            "medops_schema_current " + str(int(schema.current(q))),
+            "# TYPE medops_runtime_heartbeat_age_seconds gauge",
+        ]
+        now = int(time.time())
+        extra += [
+            'medops_runtime_heartbeat_age_seconds{component="%s"} %s' % (name, max(0, now - stamp))
+            for name, stamp in rows
+        ]
+        extra.append("# TYPE medops_fanout_items gauge")
+        extra += ['medops_fanout_items{state="%s"} %s' % (state, count) for state, count in fanout]
+    return observability.render("\n".join(extra)), 200, {"Content-Type": "text/plain; version=0.0.4; charset=utf-8", "Cache-Control": "no-store"}
+
+
 def today():
     return dt.datetime.now(dt.timezone.utc).date()
 
@@ -197,9 +218,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
         ).fetchone()
         s = schema.load_body(
             raw,
-            q("SELECT body FROM claim_records WHERE tenant=? ORDER BY ordinal,id", (tenant,)).fetchall()
-            if schema.normalized()
-            else [],
+            q("SELECT body FROM claim_records WHERE tenant=? ORDER BY ordinal,id", (tenant,)).fetchall(),
         )
         import copy
         before_state = copy.deepcopy(s) if audit.enabled() and action else None
@@ -552,8 +571,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
             s["history"] = ([event] + s.get("history", []))[:100]
             if key:
                 q(
-                    "INSERT INTO command_keys VALUES(?,?,?,?)",
-                    (tenant, token, fingerprint, n),
+                    "INSERT INTO command_keys(tenant,token,fingerprint,rev,created) VALUES(?,?,?,?,?)",
+                    (tenant, token, fingerprint, n, int(time.time())),
                 )
             schema.save(q, tenant, s, n, n - 1)
             audit.record(
@@ -562,8 +581,8 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
                 dsn=bool(dsn),
             )
             q(
-                "INSERT INTO events(id,tenant,rev,body) VALUES(?,?,?,?)",
-                (event["id"], tenant, n, json.dumps(event)),
+                "INSERT INTO events(id,tenant,rev,body,created) VALUES(?,?,?,?,?)",
+                (event["id"], tenant, n, json.dumps(event), int(time.time())),
             )
             integrations.stage(q, tenant, event["id"], n)
             command_center.enqueue(q, tenant, n)
@@ -1010,6 +1029,7 @@ def sweep():
             )
         payer.work(db, change, True)
     agents.work(db, 5)
+    retention.enforce(db)
     ops.drain(db)
     notifications.drain(db)
 
@@ -1050,7 +1070,9 @@ decision_support.install(
     app, db, lambda: identity(), change, lambda: today(), products_for
 )
 
+observability.install(app)
 audit.install(app, db, lambda: identity())
+retention.install(app, db, lambda: identity())
 
 
 @app.get("/audit")
@@ -1126,6 +1148,7 @@ if __name__ == "__main__":
     elif "analytics" in sys.argv:
         while True:
             command_center.drain(db, change, products_for, today(), bool(issuer))
+            healthcheck.beat("analytics")
             time.sleep(1)
     elif "sweep" in sys.argv:
         sweep()

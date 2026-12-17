@@ -398,10 +398,14 @@ def worker(db, change, products):
     cfg = profile()
     require(cfg)
     bridge = connect(cfg)
+    import healthcheck
+    healthcheck.beat("interop")
     while True:
         try:
             require(profile() == cfg)
             if not once(db, change, products, cfg, bridge, profile):
                 time.sleep(3)
+            import healthcheck
+            healthcheck.beat("interop")
         except Conflict:
             continue

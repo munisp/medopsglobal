@@ -12,6 +12,8 @@ async def cycle() -> None:
 
     await asyncio.to_thread(sweep)
     await asyncio.to_thread(integrations.beat, db, "temporal")
+    import healthcheck
+    healthcheck.beat("worker")
     if integrations.targets() and os.getenv("OUTBOX_MODE") != "dedicated":
         from integrations import publish
 
@@ -41,6 +43,8 @@ class Operations:
 
 async def run():
     from domain import slug
+    import healthcheck
+    healthcheck.beat("worker")
 
     client = await Client.connect(
         os.environ["TEMPORAL"],

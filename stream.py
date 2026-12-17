@@ -2,6 +2,7 @@
 
 import hashlib, json, os, time
 import integrations
+import healthcheck
 from domain import slug
 
 
@@ -96,6 +97,7 @@ def consume(db, group, stop=None):
                 c.commit(message=msg, asynchronous=False)
             if time.monotonic() - last > 10:
                 integrations.beat(db, "consumer")
+                healthcheck.beat("consumer")
                 last = time.monotonic()
     finally:
         c.close()

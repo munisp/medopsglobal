@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 import urllib.request
+import healthcheck
 
 
 def payment_intent(ref, source, destination, minor):
@@ -397,6 +398,7 @@ def run():
             try:
                 deliver(db, dsn, k, sinks, limit=20)
                 beat(db, k)
+                healthcheck.beat("outbox")
             except Exception:
                 logging.exception("Delivery cycle failed for %s", k)
             time.sleep(1)
@@ -406,6 +408,7 @@ def run():
         threading.Thread(target=loop, args=(k,), daemon=True).start()
     while True:
         beat(db, "outbox")
+        healthcheck.beat("outbox")
         time.sleep(15)
 
 

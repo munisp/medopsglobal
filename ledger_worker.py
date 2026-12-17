@@ -16,6 +16,8 @@ def db():
 def cycle(database, sink):
     n = integrations.deliver(database, True, "tigerbeetle", sink, limit=3)
     integrations.beat(database, "tigerbeetle")
+    import healthcheck
+    healthcheck.beat("ledger")
     return n
 
 

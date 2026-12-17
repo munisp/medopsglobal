@@ -1,10 +1,8 @@
 import base64, json, os, tempfile, unittest
 from unittest.mock import patch
 
-folder = tempfile.TemporaryDirectory()
-os.environ["DB"] = folder.name + "/hardening.db"
-os.environ.pop("DATABASE_URL", None)
-import main, schema, audit, token_crypto, preflight, billing
+from test_app import main
+import schema, audit, token_crypto, preflight, billing, observability, healthcheck, retention
 
 
 KEY = base64.b64encode(b"k" * 32).decode()
@@ -71,6 +69,44 @@ class Hardening(unittest.TestCase):
         self.assertEqual(preflight.inspect(env, billing.PLANS), [])
         env["DATABASE_URL"] = "postgresql://db.example/medops?sslmode=require"
         self.assertIn("Postgres requires sslmode=verify-full", preflight.inspect(env, billing.PLANS))
+    def test_metrics_request_identity_and_rate_limit(self):
+        client = main.app.test_client()
+        with patch.dict(os.environ, {"METRICS_TOKEN": "m" * 32, "RATE_LIMIT_READ": "2"}, clear=False):
+            observability._LIMITS.clear()
+            first = client.get("/api")
+            self.assertEqual(first.status_code, 200)
+            self.assertTrue(first.headers["X-Request-ID"])
+            self.assertIn("00-", first.headers["traceparent"])
+            self.assertEqual(client.get("/api").status_code, 200)
+            self.assertEqual(client.get("/api").status_code, 429)
+            observability._LIMITS.clear()
+            denied = client.get("/metrics")
+            self.assertEqual(denied.status_code, 403)
+            observability._LIMITS.clear()
+            metrics = client.get("/metrics", headers={"Authorization": "Bearer " + "m" * 32})
+            self.assertEqual(metrics.status_code, 200)
+            self.assertIn("medops_http_requests_total", metrics.get_data(as_text=True))
+            self.assertIn("medops_schema_current 1", metrics.get_data(as_text=True))
+
+    def test_worker_heartbeat(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"MEDOPS_HEALTH_DIR": tmp}, clear=False):
+            self.assertFalse(healthcheck.check("worker"))
+            healthcheck.beat("worker")
+            self.assertTrue(healthcheck.check("worker"))
+    def test_retention_and_legal_hold(self):
+        import time
+        old = int(time.time()) - 40 * 86400
+        with main.db() as q:
+            q("INSERT INTO command_keys(tenant,token,fingerprint,rev,created) VALUES(?,?,?,?,?)", ("retention", "old", "digest", 1, old))
+            retention.set_policy(q, "retention", "reviewer", "command_keys", 30, False)
+        removed = retention.enforce(main.db)
+        self.assertEqual(removed["retention:command_keys"], 1)
+        with main.db() as q:
+            q("INSERT INTO command_keys(tenant,token,fingerprint,rev,created) VALUES(?,?,?,?,?)", ("retention", "held", "digest", 2, old))
+            retention.set_policy(q, "retention", "reviewer", "command_keys", 30, True)
+        self.assertEqual(retention.enforce(main.db), {})
+        with main.db() as q:
+            self.assertEqual(q("SELECT count(*) FROM command_keys WHERE tenant='retention'").fetchone()[0], 1)
 
 
 if __name__ == "__main__":

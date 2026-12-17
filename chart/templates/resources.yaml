@@ -159,6 +159,11 @@ spec:
             - {name: HOME, value: /tmp}
             {{- end }}
             - {name: KAFKA_CONSUMER, value: {{ ternary "1" "0" $.Values.consumer | quote }}}
+            - {name: STORAGE_MODE, value: "normalized"}
+            - {name: TRUST_PROXY, value: "1"}
+            {{- if and $.Values.production (eq $role "api") }}
+            - {name: READY_REQUIRE_HEARTBEATS, value: "1"}
+            {{- end }}
             - {name: MODE, value: "deployed"}
             - {name: SCHEDULER, value: {{ $.Values.scheduler | quote }}}
             - {name: OUTBOX_MODE, value: {{ ternary "dedicated" "cycle" (or $.Values.outbox $.Values.dapr) | quote }}}
@@ -221,6 +226,21 @@ spec:
           command: ["python","integrations.py","serve"]
           {{- else }}
           command: ["python","worker.py","serve"]
+          {{- end }}
+          {{- if ne $role "api" }}
+          startupProbe:
+            exec: {command: ["python","healthcheck.py","check",{{ $role | quote }},"180"]}
+            periodSeconds: 10
+            failureThreshold: 36
+          readinessProbe:
+            exec: {command: ["python","healthcheck.py","check",{{ $role | quote }},"120"]}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: {command: ["python","healthcheck.py","check",{{ $role | quote }},"180"]}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
           {{- end }}
       volumes:
         {{- if and $.Values.prospectClaim (eq $role "worker") }}
@@ -358,3 +378,16 @@ spec:
                 requests: {cpu: 250m, memory: 384Mi}
                 limits: {cpu: "2", memory: 1536Mi}
 {{ end }}
+---
+# Background workers initiate connections only; deny unsolicited inbound traffic.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: {{ $name }}-workers-ingress-deny}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: role
+        operator: In
+        values: [worker, outbox, consumer, analytics, interop]
+  policyTypes: [Ingress]
+  ingress: []

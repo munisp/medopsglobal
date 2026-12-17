@@ -2,7 +2,7 @@
 
 import json, os, time
 
-CURRENT = 3
+CURRENT = 4
 MIGRATIONS = {
     1: (
         "normalized-claims",
@@ -46,6 +46,11 @@ MIGRATIONS = {
             updated BIGINT NOT NULL, PRIMARY KEY(tenant,kind)
         )
         """,
+    ),
+    4: (
+        "retention-timestamps",
+        "ALTER TABLE events ADD COLUMN created BIGINT DEFAULT 0",
+        "ALTER TABLE command_keys ADD COLUMN created BIGINT DEFAULT 0",
     ),
 }
 
@@ -99,7 +104,7 @@ def claims(q, tenant):
 
 def load_body(raw, rows):
     state = json.loads(raw)
-    if normalized():
+    if normalized() or (not state.get("items") and rows):
         state["items"] = [json.loads(row[0]) for row in rows]
     return state
 
@@ -108,11 +113,7 @@ def read(q, tenant):
     row = q("SELECT rev,body FROM spaces WHERE tenant=?", (tenant,)).fetchone()
     if not row:
         return None
-    rows = (
-        q("SELECT body FROM claim_records WHERE tenant=? ORDER BY ordinal,id", (tenant,)).fetchall()
-        if normalized()
-        else []
-    )
+    rows = q("SELECT body FROM claim_records WHERE tenant=? ORDER BY ordinal,id", (tenant,)).fetchall()
     return load_body(row[1], rows), row[0]
 
 
@@ -170,6 +171,14 @@ def save(q, tenant, state, rev, previous):
 
 def backfill(q):
     apply(q)
+    import datetime as dt
+    for event_id, raw in q("SELECT id,body FROM events WHERE created=0").fetchall():
+        try:
+            stamp = int(dt.datetime.fromisoformat(json.loads(raw)["at"].replace("Z", "+00:00")).timestamp())
+        except (ValueError, KeyError, TypeError):
+            stamp = int(time.time())
+        q("UPDATE events SET created=? WHERE id=?", (stamp, event_id))
+    q("UPDATE command_keys SET created=? WHERE created=0", (int(time.time()),))
     if not normalized():
         return
     for tenant, rev, raw in q("SELECT tenant,rev,body FROM spaces").fetchall():

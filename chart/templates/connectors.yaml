@@ -24,6 +24,9 @@ spec:
         - name: request-id
           enable: true
           config: {include_in_response: true}
+        - name: limit-req
+          enable: true
+          config: {rate: 50, burst: 100, key_type: var, key: remote_addr, rejected_code: 429}
         - name: redirect
           enable: true
           config: {http_to_https: true}

@@ -136,7 +136,7 @@ def install(app, db, identity):
         method = __import__("flask").request.method
         if not enabled() or path in skip or (path in ("/api", "/mobile/tasks") and method == "POST"):
             return response
-        if not path.startswith(("/api", "/mobile", "/finance", "/billing", "/integration", "/command", "/revenue", "/population", "/agents", "/evidence", "/decision", "/simulation", "/interop", "/logout")):
+        if not path.startswith(("/api", "/mobile", "/finance", "/billing", "/integration", "/command", "/revenue", "/population", "/agents", "/evidence", "/decision", "/simulation", "/interop", "/logout", "/retention", "/audit")):
             return response
         try:
             tenant, actor, _ = identity()
