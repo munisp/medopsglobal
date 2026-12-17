@@ -13,7 +13,40 @@
 {{- if and .Values.production (or (not .Values.sloAuthority) (not .Values.sloReport)) }}{{ fail "production requires monitor authority and report names" }}{{ end }}
 {{- $mp := .Values.medplum }}
 {{- if and $mp.enabled (or .Values.pilot (not $mp.configMap) (not $mp.clientSecret) (not (regexMatch "^[0-9a-f]{64}$" $mp.configDigest))) }}{{ fail "Medplum requires a non-pilot deployment, configMap, configDigest and clientSecret" }}{{ end }}
-{{- range $role := list "api" "worker" "outbox" "consumer" "analytics" "interop" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-migrate-{{ .Release.Revision }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsUser: 10001, runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: migrate
+          image: {{ $.Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["python","migrate.py","upgrade"]
+          envFrom: [{secretRef: {name: {{ $.Values.runtimeSecret }}}}]
+          env:
+            - {name: MODE, value: "migration"}
+            - {name: STORAGE_MODE, value: "normalized"}
+            - {name: MIGRATION_MODE, value: "upgrade"}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts: [{name: scratch, mountPath: /tmp}]
+      volumes: [{name: scratch, emptyDir: {sizeLimit: 128Mi}}]
+{{ range $role := list "api" "worker" "outbox" "consumer" "analytics" "interop" }}
 {{- $exchange := and $mp.enabled (has $role (list "api" "interop")) }}
 {{- if and (or (ne $role "interop") $mp.enabled) (or (ne $role "analytics") $.Values.analyticsWorker) (or (ne $role "consumer") $.Values.consumer) (or (ne $role "worker") (eq $.Values.scheduler "temporal")) (or (ne $role "outbox") $.Values.outbox $.Values.dapr) }}
 ---
@@ -160,6 +193,7 @@ spec:
             {{- end }}
             - {name: KAFKA_CONSUMER, value: {{ ternary "1" "0" $.Values.consumer | quote }}}
             - {name: STORAGE_MODE, value: "normalized"}
+            - {name: MIGRATION_MODE, value: "verify"}
             - {name: TRUST_PROXY, value: "1"}
             {{- if and $.Values.production (eq $role "api") }}
             - {name: READY_REQUIRE_HEARTBEATS, value: "1"}
@@ -367,6 +401,8 @@ spec:
               command: ["python","main.py","sweep"]
               env:
                 - {name: MODE, value: deployed}
+                - {name: STORAGE_MODE, value: normalized}
+                - {name: MIGRATION_MODE, value: verify}
                 - {name: SCHEDULER, value: cron}
                 - {name: OUTBOX_MODE, value: {{ ternary "dedicated" "cycle" (or .Values.outbox .Values.dapr) | quote }}}
                 {{- if .Values.dapr }}

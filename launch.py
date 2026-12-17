@@ -41,13 +41,14 @@ def scaffold(path):
                     verified="",
                     expires="",
                     sha256="",
+                    report_sha256="",
                 )
                 for k in commission.GATES
             },
         ),
     )
     save(path / "payer-matrix.json", certification.template())
-    files = [k + ".pdf" for k in commission.GATES] + [
+    files = [k + ".pdf" for k in commission.GATES] + ["capacity.json", "recovery.json"] + [
         f"{k}-{x}.pdf" for k, v in guides.items() for x in v
     ]
     for product in required:
@@ -124,6 +125,8 @@ def inventory(folder):
     doc = json.loads((root / "acceptance.json").read_bytes())
     matrix = json.loads((root / "payer-matrix.json").read_bytes())
     expected = {k + ".pdf": doc["records"][k]["sha256"] for k in commission.GATES}
+    for kind in ("capacity", "recovery"):
+        expected[kind + ".json"] = doc["records"][kind].get("report_sha256", "")
     for guide, items in certification.matrix().items():
         for case in items:
             expected[f"{guide}-{case}.pdf"] = matrix["records"][guide]["artifacts"][

@@ -27,6 +27,11 @@ if [ "${1:-validate}" = production ] || [ "${1:-validate}" = validate-production
  kube get secret medops-global-kafka medops-global-fluvio -o name >/dev/null
 fi
 action=${1:-validate}
+if [ "$action" = deploy ] || [ "$action" = production ]; then
+  : "${COSIGN_IDENTITY:?set the approved release workflow identity}"
+  command -v cosign >/dev/null
+  cosign verify --certificate-identity "$COSIGN_IDENTITY" --certificate-oidc-issuer "${COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}" "$IMAGE" >/dev/null
+fi
 set -- -f "$profile" -f "$values" --set-string image="$IMAGE" --set-string hostname="$HOST"
 if [ "$profile" = deploy/production.yaml ]; then set -- "$@" --set production=true; fi
 helm lint chart "$@"

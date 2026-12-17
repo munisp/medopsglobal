@@ -2,7 +2,7 @@ import base64, json, os, tempfile, unittest
 from unittest.mock import patch
 
 from test_app import main
-import schema, audit, token_crypto, preflight, billing, observability, healthcheck, retention
+import schema, audit, token_crypto, preflight, billing, observability, healthcheck, retention, migrate
 
 
 KEY = base64.b64encode(b"k" * 32).decode()
@@ -107,6 +107,24 @@ class Hardening(unittest.TestCase):
         self.assertEqual(retention.enforce(main.db), {})
         with main.db() as q:
             self.assertEqual(q("SELECT count(*) FROM command_keys WHERE tenant='retention'").fetchone()[0], 1)
+    def test_controlled_migration_entrypoint(self):
+        with patch.dict(os.environ, {"STORAGE_MODE": "normalized"}, clear=False):
+            report = migrate.run("upgrade")
+            self.assertTrue(report["schema_current"])
+            self.assertEqual(report["storage_mode"], "normalized")
+            self.assertEqual(len(report["migrations"]), schema.CURRENT)
+    def test_audit_preserves_identity_failure_response(self):
+        from flask import Flask
+        app = Flask(__name__)
+        @app.get("/api")
+        def protected():
+            return {"error": "unauthorized"}, 401
+        def denied():
+            from flask import abort
+            abort(401)
+        audit.install(app, main.db, denied)
+        with patch.dict(os.environ, {"AUDIT_SIGNING_KEY": AUDIT_KEY, "MODE": "deployed"}, clear=False):
+            self.assertEqual(app.test_client().get("/api").status_code, 401)
 
 
 if __name__ == "__main__":

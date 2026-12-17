@@ -1,6 +1,18 @@
 # Supply these via the deployment's secret manager. No real values in Git.
 PUBLIC_URL=
 DATABASE_URL=
+STORAGE_MODE=normalized
+MIGRATION_MODE=verify
+READY_REQUIRE_HEARTBEATS=1
+TRUST_PROXY=1
+TOKEN_ENCRYPTION_KEYS={}
+TOKEN_ENCRYPTION_ACTIVE=
+AUDIT_SIGNING_KEY=
+METRICS_TOKEN=
+RATE_LIMIT_READ=240
+RATE_LIMIT_WRITE=60
+RATE_LIMIT_LOGIN=20
+RATE_LIMIT_WEBHOOK=240
 OIDC_ISSUER=
 OIDC_SECRET=
 COOKIE_KEY=
@@ -81,3 +93,6 @@ QWEN_MODEL=qwen3:8b
 LLAMA_MODEL=llama3.2:3b
 MEDOPS_OUTCOME_APPROVED=no
 MEDOPS_OUTCOME_DIGEST=
+# Protected release runner only. Exact GitHub workflow identity used by cosign.
+COSIGN_IDENTITY=
+COSIGN_OIDC_ISSUER=https://token.actions.githubusercontent.com

@@ -39,6 +39,10 @@ Use a new protected path outside Git. The generator adds 835 automatically and l
 
 The root manifest and payer matrix use the [EDI runbook](PRODUCTION-EDI.md). Each iq/PRODUCT subfolder has its own scope.json and evidence PDFs. Follow the [IQ signing procedure](IQ.md). Use three distinct public keys for IQ, payer release and monitoring. The IQ key is supplied as MEDOPS_IQ_AUTHORITY on the runner and publicKey in the medops-iq-approval ConfigMap in Kubernetes. Signing remains outside the application.
 
+For capacity evidence, run `PYTHONPATH=. python checks/production_capacity.py --url "$PUBLIC_URL" --users 5000 --duration 300 --output "$ACCEPTANCE/capacity.json"` only against the approved isolated target. Supply at least three authorized tenant bearer tokens as the JSON array MEDOPS_LOAD_TOKENS on the protected runner. The command never prints tokens or response bodies. It requires zero errors and p95 at most two seconds.
+
+Provide recovery.json from the actual independent multi-region restoration drill with kind=production-recovery, target, image, end, rpo_seconds, rto_seconds, verified_restore, financial_reconciled, duplicate_postings, multi_region and independent_reviewer. The release checker requires RPO <= 300 seconds, RTO <= 1800 seconds, reconciliation, no duplicate postings, and an independent reviewer. Put each JSON report's SHA-256 in the corresponding acceptance record's report_sha256 field. `python launch.py inventory "$ACCEPTANCE"` proposes hashes but never approves evidence.
+
 ## Test the IQ inputs
 
 Use restricted, independently adjudicated records. Never ship validation datasets inside images. Select clinical targets before inspecting the results. Each reference JSON needs owner, a different reviewer and a positive integer minimum sample size. These are internal release checks. NCQA, CMS and payer acceptance remain independent.

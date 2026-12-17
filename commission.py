@@ -9,7 +9,7 @@ import edi_release, exchange, enrollment
 
 GATES = (
     edi_release.GATES
-    + "privacy clinical payer fhir coding remittance ai stripe keycloak tigerbeetle opensearch fluvio openappsec wazuh opencti kubecost flink spark ray sedona settlement capacity recovery security support".split()
+    + "privacy clinical payer fhir coding remittance ai stripe keycloak tigerbeetle opensearch fluvio openappsec wazuh opencti kubecost flink spark ray sedona settlement capacity recovery security support audit migration observability".split()
 )
 
 
@@ -52,6 +52,47 @@ def evidence(path, image, now):
                 raise ValueError()
         except (KeyError, TypeError, ValueError, AttributeError, OSError):
             issues.append(k + " acceptance missing, expired or mismatched")
+    return issues
+
+
+def machine_evidence(path, image, now=None):
+    """Bind measured capacity/recovery reports to the reviewed acceptance manifest."""
+    import time
+    now = now or time.time()
+    root = Path(path).resolve()
+    acceptance = json.loads((root / "acceptance.json").read_text())
+    issues = []
+    for kind in ("capacity", "recovery"):
+        try:
+            file = root / (kind + ".json")
+            if file.is_symlink() or not 0 < file.stat().st_size <= 5 * 1024**2:
+                raise ValueError()
+            raw = file.read_bytes()
+            record = acceptance["records"][kind]
+            if hashlib.sha256(raw).hexdigest() != record["report_sha256"]:
+                raise ValueError()
+            report = json.loads(raw)
+            if report["target"] != os.environ["PUBLIC_URL"] or report["image"] != image or not 0 <= now - report["end"] < 31 * 86400:
+                raise ValueError()
+            if kind == "capacity":
+                if not (
+                    report["kind"] == "production-capacity" and type(report["users"]) is int
+                    and report["users"] >= 5000 and report["tenants"] >= 3
+                    and report["duration_seconds"] >= 300 and report["requests"] >= report["users"]
+                    and report["errors"] == 0 and report["status"] == {"200": report["requests"]}
+                    and 0 <= report["latency_seconds"]["p95"] <= 2
+                ):
+                    raise ValueError()
+            else:
+                if not (
+                    report["kind"] == "production-recovery" and report["verified_restore"] is True
+                    and report["financial_reconciled"] is True and report["duplicate_postings"] == 0
+                    and report["multi_region"] is True and report["independent_reviewer"] is True
+                    and 0 <= report["rpo_seconds"] <= 300 and 0 < report["rto_seconds"] <= 1800
+                ):
+                    raise ValueError()
+        except (KeyError, TypeError, ValueError, OSError):
+            issues.append(kind + " measured evidence missing, stale or mismatched")
     return issues
 
 
@@ -264,6 +305,10 @@ def check(folder, online):
         TEMPORAL_TLS="1",
         OUTBOX_MODE="dedicated",
         KAFKA_CONSUMER="1",
+        STORAGE_MODE="normalized",
+        MIGRATION_MODE="verify",
+        READY_REQUIRE_HEARTBEATS="1",
+        TRUST_PROXY="1",
     ).items():
         if e.get(k) != v:
             errors.append(k + " not configured for production")
@@ -328,6 +373,7 @@ def check(folder, online):
                 folder, e.get("IMAGE", ""), dt.datetime.now(dt.timezone.utc).date()
             )
         )
+        errors.extend(machine_evidence(folder, e.get("IMAGE", "")))
     except (KeyError, TypeError, ValueError, OSError):
         errors.append("Acceptance manifest unavailable")
     if e.get("MEDOPS_FULL_EXPERIENCE") == "enabled":

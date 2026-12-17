@@ -18,16 +18,14 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import * as Crypto from "expo-crypto";
 import * as Browser from "expo-web-browser";
+const Contracts = require("./contracts.cjs");
 
 Browser.maybeCompleteAuthSession();
 const iq = process.env.EXPO_PUBLIC_MEDOPS_PRODUCT === "iq";
 const origin = process.env.EXPO_PUBLIC_MEDOPS_ORIGIN;
 const issuer = process.env.EXPO_PUBLIC_MEDOPS_ISSUER;
 const clientId = process.env.EXPO_PUBLIC_MEDOPS_CLIENT_ID;
-const configured =
-  /^https:\/\/[\w.-]+(:\d+)?$/.test(origin) &&
-  /^https:\/\/[\w.-]+(:\d+)?(\/[\w.-]+)*$/.test(issuer) &&
-  !!clientId;
+const configured = Contracts.configurationValid(origin, issuer, clientId);
 const redirectUri = Auth.makeRedirectUri({
   scheme: iq ? "medopsiq" : "medopsglobal",
   path: "callback",
@@ -630,12 +628,7 @@ function Session() {
         );
         if (!response.ok) throw Error();
         const report = await response.json();
-        if (
-          report.demo !== false ||
-          (iq
-            ? report.product !== "iq" || !Array.isArray(report.studies)
-            : !Array.isArray(report.metrics))
-        )
+        if (iq ? !Contracts.iqValid(report) : !Contracts.overviewValid(report))
           throw Error();
         if (generation.current === id) {
           setData({ ...report, page });

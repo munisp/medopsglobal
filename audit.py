@@ -140,6 +140,9 @@ def install(app, db, identity):
             return response
         try:
             tenant, actor, _ = identity()
+        except Exception:
+            return response
+        try:
             with db() as q:
                 record(q, tenant, actor, "http.read" if method in ("GET", "HEAD") else "http.command", path, metadata={"method": method, "status": response.status_code}, dsn=bool(os.getenv("DATABASE_URL")))
         except Exception:

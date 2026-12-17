@@ -3,6 +3,7 @@
     "name": "MedOps Global",
     "slug": "medops-companion",
     "scheme": "medopsglobal",
+    "platforms": ["ios", "android"],
     "version": "1.0.0",
     "icon": "./icon.png",
     "userInterfaceStyle": "light",

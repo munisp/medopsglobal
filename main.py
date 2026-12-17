@@ -72,7 +72,11 @@ with db() as q:
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
     exchange.init(q)
-    schema.backfill(q)
+    if os.getenv("MIGRATION_MODE", "upgrade") == "verify":
+        if not schema.current(q):
+            raise RuntimeError("Database schema is not at the required version")
+    else:
+        schema.backfill(q)
 
 
 @app.before_request
@@ -213,7 +217,7 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
         )
         n, raw = q(
             "SELECT rev,body FROM spaces WHERE tenant=?"
-            + (" FOR UPDATE" if dsn else ""),
+            + (" FOR UPDATE" if dsn and not schema.normalized() else ""),
             (tenant,),
         ).fetchone()
         s = schema.load_body(

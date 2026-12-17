@@ -44,6 +44,28 @@ class Commission(unittest.TestCase):
                 len(commission.evidence(tmp, image, dt.date(2026, 1, 2))), 1
             )
 
+    def test_machine_capacity_and_recovery_evidence(self):
+        import time
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"PUBLIC_URL": "https://example.invalid"}, clear=False):
+            image = "image@sha256:" + "a" * 64
+            reports = {
+                "capacity": dict(kind="production-capacity", target=os.environ["PUBLIC_URL"], image=image, end=int(time.time()), users=5000, tenants=3, duration_seconds=300, requests=10000, errors=0, status={"200": 10000}, latency_seconds={"p95": 1.5}),
+                "recovery": dict(kind="production-recovery", target=os.environ["PUBLIC_URL"], image=image, end=int(time.time()), verified_restore=True, financial_reconciled=True, duplicate_postings=0, multi_region=True, independent_reviewer=True, rpo_seconds=60, rto_seconds=600),
+            }
+            records = {}
+            for kind, report in reports.items():
+                raw = json.dumps(report).encode()
+                (Path(tmp) / (kind + ".json")).write_bytes(raw)
+                records[kind] = {"report_sha256": hashlib.sha256(raw).hexdigest()}
+            (Path(tmp) / "acceptance.json").write_text(json.dumps({"records": records}))
+            self.assertEqual(commission.machine_evidence(tmp, image), [])
+            reports["capacity"]["latency_seconds"]["p95"] = 3
+            raw = json.dumps(reports["capacity"]).encode()
+            (Path(tmp) / "capacity.json").write_bytes(raw)
+            records["capacity"]["report_sha256"] = hashlib.sha256(raw).hexdigest()
+            (Path(tmp) / "acceptance.json").write_text(json.dumps({"records": records}))
+            self.assertEqual(len(commission.machine_evidence(tmp, image)), 1)
+
     def test_prices(self):
         env = {"PRICE_" + k.upper(): "price_" + k for k in billing.PLANS}
 
