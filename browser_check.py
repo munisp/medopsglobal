@@ -1,4 +1,5 @@
 import os, subprocess, tempfile, time, json
+import requests
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -29,14 +30,24 @@ with sync_playwright() as p:
                 env=dict(os.environ, DB=tmp + "/trial.db",
                          MEDOPS_INTEROP_CONFIG=str(route), MEDOPS_INTEROP_DIGEST=digest(cfg)),
             )
-            gate = subprocess.Popen(["./gateway"], cwd=d)
+            gate = None
             try:
-                time.sleep(1)
+                gate = subprocess.Popen(["./gateway"], cwd=d)
+                deadline = time.time() + 45
+                while True:
+                    try:
+                        if requests.get("http://127.0.0.1:" + str(port) + "/ready", timeout=1).status_code == 200:
+                            break
+                    except requests.RequestException:
+                        pass
+                    if api.poll() is not None or gate.poll() is not None or time.time() >= deadline:
+                        raise RuntimeError("Workspace did not become ready")
+                    time.sleep(0.2)
                 page = b.new_page(viewport=dict(width=width, height=900))
-                page.set_default_timeout(3000)
+                page.set_default_timeout(10000)
                 errors = []
                 page.on("pageerror", lambda err: errors.append(str(err)))
-                page.goto("http://127.0.0.1:" + str(port))
+                page.goto("http://127.0.0.1:" + str(port), wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_selector(".row")
 
                 assert page.evaluate("document.body.scrollWidth<=innerWidth")
@@ -423,8 +434,10 @@ with sync_playwright() as p:
                 print(width, "PASS", flush=True)
                 page.close()
             finally:
-                gate.terminate()
+                if gate is not None:
+                    gate.terminate()
                 api.terminate()
                 api.wait()
-                gate.wait()
+                if gate is not None:
+                    gate.wait()
     b.close()
