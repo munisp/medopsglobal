@@ -12,6 +12,7 @@ import exchange, edi_inbox
 import ops, integrations, stream, payer, hashlib
 import experience, notifications, decision_support, readiness_ai
 import access, billing, agents, specialist, requests
+import audit, schema
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 3000000
@@ -71,6 +72,7 @@ with db() as q:
         "CREATE TABLE IF NOT EXISTS advice_log(tenant TEXT, actor TEXT, claim TEXT, rev BIGINT, day TEXT, result TEXT)"
     )
     exchange.init(q)
+    schema.backfill(q)
 
 
 @app.before_request
@@ -164,6 +166,12 @@ if os.getenv("STRIPE_KEY"):
 def ready():
     with db() as q:
         q("SELECT 1")
+        if not schema.current(q):
+            return {"ok": False, "error": "Schema migration required"}, 503
+        if issuer and os.getenv("READY_REQUIRE_HEARTBEATS") == "1":
+            status = integrations.status(q, os.environ["AUTOMATION_TENANT"])
+            if status["warnings"]:
+                return {"ok": False, "error": "Runtime dependency unavailable", "warnings": status["warnings"]}, 503
     return {"ok": True}
 
 
@@ -174,11 +182,9 @@ def today():
 def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), internal=False):
     if action is None:
         with db() as q:
-            snapshot = q(
-                "SELECT rev,body FROM spaces WHERE tenant=?", (tenant,)
-            ).fetchone()
+            snapshot = schema.read(q, tenant)
         if snapshot:
-            return json.loads(snapshot[1]), snapshot[0]
+            return snapshot
     with db() as q:
         q(
             "INSERT INTO spaces VALUES (?,0,?) ON CONFLICT DO NOTHING",
@@ -189,7 +195,14 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
             + (" FOR UPDATE" if dsn else ""),
             (tenant,),
         ).fetchone()
-        s = json.loads(raw)
+        s = schema.load_body(
+            raw,
+            q("SELECT body FROM claim_records WHERE tenant=? ORDER BY ordinal,id", (tenant,)).fetchall()
+            if schema.normalized()
+            else [],
+        )
+        import copy
+        before_state = copy.deepcopy(s) if audit.enabled() and action else None
         if action:
             if key:
                 token = hashlib.sha256(key.encode()).hexdigest()
@@ -542,9 +555,11 @@ def change(tenant, actor, action=None, p=None, rev=None, key=None, roles=(), int
                     "INSERT INTO command_keys VALUES(?,?,?,?)",
                     (tenant, token, fingerprint, n),
                 )
-            q(
-                "UPDATE spaces SET rev=?,body=? WHERE tenant=?",
-                (n, json.dumps(s), tenant),
+            schema.save(q, tenant, s, n, n - 1)
+            audit.record(
+                q, tenant, actor, action, (p or {}).get("id", ""), n,
+                before_state, s, {"source": "workspace"},
+                dsn=bool(dsn),
             )
             q(
                 "INSERT INTO events(id,tenant,rev,body) VALUES(?,?,?,?)",
@@ -1034,6 +1049,28 @@ experience.install(
 decision_support.install(
     app, db, lambda: identity(), change, lambda: today(), products_for
 )
+
+audit.install(app, db, lambda: identity())
+
+
+@app.get("/audit")
+def audit_review():
+    tenant, actor, roles = identity()
+    if "admin" not in roles:
+        abort(403)
+    with db() as q:
+        rows = q(
+            "SELECT event_id,seq,actor,action,subject,rev,at,request_id,event_hash,changes,metadata "
+            "FROM audit_events WHERE tenant=? ORDER BY seq DESC LIMIT 200",
+            (tenant,),
+        ).fetchall()
+        return {
+            "verified": audit.verify(q, tenant),
+            "events": [
+                dict(event_id=r[0], seq=r[1], actor=r[2], action=r[3], subject=r[4], rev=r[5], at=r[6], request_id=r[7], event_hash=r[8], changes=json.loads(r[9]), metadata=json.loads(r[10]))
+                for r in rows
+            ],
+        }
 
 
 @app.route("/mobile/tasks", methods=["GET", "POST"])

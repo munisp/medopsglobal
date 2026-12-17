@@ -4,6 +4,7 @@ import os, uuid, time
 from flask import session, request, abort, redirect
 from authlib.integrations.flask_client import OAuth
 import domain as d
+import token_crypto
 
 
 def init(q):
@@ -64,7 +65,7 @@ def install(app, db, issuer, client_id=d.slug):
                 "INSERT INTO logins VALUES(?,?,?)",
                 (
                     session["sid"],
-                    t["access_token"],
+                    token_crypto.encrypt(t["access_token"]),
                     int(time.time()) + min(3600, t["expires_in"]),
                 ),
             )
@@ -86,6 +87,12 @@ def token(db):
             "SELECT token FROM logins WHERE sid=? AND expires>?",
             (session.get("sid", ""), int(time.time())),
         ).fetchone()
+        if row and not row[0].startswith(token_crypto.PREFIX + ":"):
+            encrypted = token_crypto.encrypt(row[0])
+            q(
+                "UPDATE logins SET token=? WHERE sid=? AND token=?",
+                (encrypted, session.get("sid", ""), row[0]),
+            )
     if not row:
         abort(401)
-    return row[0]
+    return token_crypto.decrypt(row[0])

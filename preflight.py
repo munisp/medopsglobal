@@ -13,6 +13,10 @@ def inspect(env, plans):
         "COOKIE_KEY",
         "STRIPE_KEY",
         "STRIPE_WEBHOOK",
+        "TOKEN_ENCRYPTION_KEYS",
+        "TOKEN_ENCRYPTION_ACTIVE",
+        "AUDIT_SIGNING_KEY",
+        "METRICS_TOKEN",
     ] + ["PRICE_" + x.upper() for x in plans]:
         if not env.get(k):
             errors.append(k + " missing")
@@ -23,6 +27,22 @@ def inspect(env, plans):
         errors.append("COOKIE_KEY too short")
     if not env.get("DATABASE_URL", "").startswith(("postgresql://", "postgres://")):
         errors.append("Postgres URL required")
+    else:
+        from urllib.parse import parse_qs, urlsplit
+        options = parse_qs(urlsplit(env["DATABASE_URL"]).query)
+        if options.get("sslmode") != ["verify-full"]:
+            errors.append("Postgres requires sslmode=verify-full")
+    if env.get("STORAGE_MODE") != "normalized":
+        errors.append("Normalized claim storage required")
+    try:
+        import token_crypto
+        token_crypto.keys(env)
+    except ValueError as exc:
+        errors.append(str(exc))
+    if len(env.get("AUDIT_SIGNING_KEY", "")) < 32:
+        errors.append("AUDIT_SIGNING_KEY too short")
+    if len(env.get("METRICS_TOKEN", "")) < 32:
+        errors.append("METRICS_TOKEN too short")
     if env.get("BILLING_MODE", "test") not in ("live", "test"):
         errors.append("Invalid billing mode")
     if env.get("BILLING_MODE") == "live" and env.get("ENABLE_LIVE_BILLING") != "yes":
